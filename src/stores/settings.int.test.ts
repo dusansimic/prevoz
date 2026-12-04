@@ -70,4 +70,37 @@ describe("settings store", () => {
     expect(useSettingsStore.getState().minTransferMinutes).toBe(33);
     expect(useSettingsStore.getState().maxLayoverMinutes).toBe(77);
   });
+
+  it("has timetable-order sort defaults", () => {
+    const { transferSortBy, transferSortPrimary } = useSettingsStore.getState();
+    expect(transferSortBy).toBe("both");
+    expect(transferSortPrimary).toBe("departure");
+  });
+
+  it("updates and persists the sort settings, and resets them", () => {
+    useSettingsStore.getState().setTransferSortBy("arrival");
+    useSettingsStore.getState().setTransferSortPrimary("arrival");
+    expect(useSettingsStore.getState().transferSortBy).toBe("arrival");
+    expect(useSettingsStore.getState().transferSortPrimary).toBe("arrival");
+    expect(stored()?.state).toMatchObject({
+      transferSortBy: "arrival",
+      transferSortPrimary: "arrival",
+    });
+    useSettingsStore.getState().reset();
+    expect(useSettingsStore.getState().transferSortBy).toBe("both");
+    expect(useSettingsStore.getState().transferSortPrimary).toBe("departure");
+  });
+
+  it("fills sort defaults when old stored state lacks them", async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        state: { minTransferMinutes: 33, maxLayoverMinutes: 77 },
+        version: 0,
+      }),
+    );
+    await useSettingsStore.persist.rehydrate();
+    expect(useSettingsStore.getState().transferSortBy).toBe("both");
+    expect(useSettingsStore.getState().transferSortPrimary).toBe("departure");
+  });
 });

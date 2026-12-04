@@ -84,6 +84,57 @@ export async function planOneTransfer(
     .slice(0, maxJourneys);
 }
 
+export type TransferSortKey = "departure" | "arrival";
+export type TransferSortBy = TransferSortKey | "both";
+
+export interface TransferSort {
+  by: TransferSortBy;
+  /** Primary key when `by` is "both". */
+  primary: TransferSortKey;
+}
+
+export const DEFAULT_TRANSFER_SORT: TransferSort = { by: "both", primary: "departure" };
+
+function departureEpoch(j: TransferJourney): number {
+  return toEpoch(j.departureDate, j.departureTime);
+}
+
+function arrivalEpoch(j: TransferJourney): number {
+  return toEpoch(j.arrivalDate, j.arrivalTime);
+}
+
+/** Returns a new sorted array; input not mutated. */
+export function sortJourneys(
+  journeys: TransferJourney[],
+  sort: TransferSort,
+): TransferJourney[] {
+  const by: TransferSortBy =
+    sort.by === "departure" || sort.by === "arrival" || sort.by === "both"
+      ? sort.by
+      : DEFAULT_TRANSFER_SORT.by;
+  const primary: TransferSortKey =
+    sort.primary === "departure" || sort.primary === "arrival"
+      ? sort.primary
+      : DEFAULT_TRANSFER_SORT.primary;
+
+  const keys: Array<(j: TransferJourney) => number> =
+    by === "departure"
+      ? [departureEpoch, (j) => j.totalMinutes]
+      : by === "arrival"
+        ? [arrivalEpoch, (j) => j.totalMinutes]
+        : primary === "departure"
+          ? [departureEpoch, arrivalEpoch]
+          : [arrivalEpoch, departureEpoch];
+
+  return [...journeys].sort((a, b) => {
+    for (const key of keys) {
+      const diff = key(a) - key(b);
+      if (diff !== 0) return diff;
+    }
+    return a.id.localeCompare(b.id);
+  });
+}
+
 function buildJourneys(
   from: Station,
   to: Station,
