@@ -35,7 +35,7 @@ run = "pnpm format"
 
 [tasks.typecheck]
 description = "TypeScript typecheck"
-run = "pnpm exec tsc"
+run = "pnpm typecheck"
 
 [tasks.test]
 description = "Run unit tests"
