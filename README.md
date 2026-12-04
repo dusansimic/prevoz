@@ -5,12 +5,19 @@ presedanjem. React + TypeScript + Vite SPA.
 
 ## Development
 
+[mise](https://mise.jdx.dev) manages Node, pnpm and all tasks.
+
 ```sh
-pnpm install
-pnpm dev        # http://localhost:5173 (proxies /redvoznje to the upstream site)
-pnpm build      # typecheck + production build to dist/
-pnpm check      # Biome format + lint
+mise install        # install Node and pnpm
+mise run install    # install dependencies
+mise run dev        # dev server (proxies /redvoznje to the upstream site)
+mise run build      # typecheck + production build to dist/
+mise run check      # Biome format + lint (writes changes)
+mise run test       # unit tests
+mise run ci         # all CI checks, no file writes
 ```
+
+Each git worktree gets its own dev port. See `AGENTS.md`.
 
 See `AGENTS.md` for architecture and conventions.
 
@@ -28,7 +35,8 @@ Manual steps in the Cloudflare dashboard (one-time):
    Authorize GitHub and select this repository.
 3. **Build settings** (usually auto-detected from `wrangler.toml`):
    - Build command: `pnpm build`
-   - Deploy command: `npx wrangler deploy`
+   - Deploy command: `pnpm exec wrangler deploy`
+   - Node version: read from `.nvmrc`.
    - Environment variables: **none needed.**
 4. **Save and Deploy** and wait for the first build.
 5. **Custom domain:** open the Worker → **Settings → Domains & Routes → Add →
@@ -36,4 +44,4 @@ Manual steps in the Cloudflare dashboard (one-time):
    are wired automatically; SSL is issued automatically.
 
 After this, every push to `main` auto-builds and deploys. Local check:
-`pnpm build && npx wrangler dev`.
+`mise run worker:dev`.

@@ -1,0 +1,61 @@
+[tools]
+node = "26"
+pnpm = "10.33.0"
+
+[env]
+_.source = "scripts/dev-ports.sh"
+
+[tasks.install]
+description = "Install dependencies from the lockfile"
+run = "pnpm install --frozen-lockfile"
+
+[tasks.dev]
+description = "Start the Vite dev server (port from VITE_PORT)"
+run = "pnpm dev"
+
+[tasks.build]
+description = "Typecheck and build the SPA"
+run = "pnpm build"
+
+[tasks.preview]
+description = "Preview the production build"
+run = "pnpm preview"
+
+[tasks.check]
+description = "Biome format, lint and import sort (writes changes)"
+run = "pnpm check"
+
+[tasks.lint]
+description = "Biome lint only"
+run = "pnpm lint"
+
+[tasks.format]
+description = "Biome format (writes changes)"
+run = "pnpm format"
+
+[tasks.typecheck]
+description = "TypeScript typecheck"
+run = "pnpm typecheck"
+
+[tasks.test]
+description = "Run unit tests"
+run = "pnpm test"
+
+[tasks."worker:dev"]
+description = "Run the Cloudflare Worker locally (port from WRANGLER_PORT)"
+depends = ["build"]
+run = "pnpm exec wrangler dev --port $WRANGLER_PORT"
+
+[tasks.deploy]
+description = "Build and deploy the Worker to Cloudflare"
+depends = ["build"]
+run = "pnpm exec wrangler deploy"
+
+[tasks.ci]
+description = "CI checks without writes: biome, typecheck, test, build"
+run = [
+  "pnpm exec biome ci .",
+  "mise run typecheck",
+  "mise run test",
+  "pnpm exec vite build",
+]

@@ -13,7 +13,7 @@ const BROWSER_UA =
   "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0";
 
 interface Env {
-  ASSETS: { fetch: (request: Request) => Promise<Response> };
+  ASSETS: Fetcher;
 }
 
 /** Fetch an upstream URL with the browser UA and pass the content-type back. */

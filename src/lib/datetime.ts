@@ -1,11 +1,12 @@
+import { format, parse } from "date-fns";
+
 /** Date/time helpers over the SDK's ISO date (`YYYY-MM-DD`) + `HH:mm` shapes. */
+
+const ISO_DATE_FORMAT = "yyyy-MM-dd";
 
 /** Local `Date` → ISO `YYYY-MM-DD` (no timezone shift). */
 export function toIsoDate(date: Date): string {
-  const yyyy = String(date.getFullYear());
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const dd = String(date.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
+  return format(date, ISO_DATE_FORMAT);
 }
 
 /** Today as ISO `YYYY-MM-DD`. */
@@ -15,13 +16,13 @@ export function todayIso(): string {
 
 /** ISO `YYYY-MM-DD` → local `Date` (midnight, no timezone off-by-one). */
 export function fromIsoDate(iso: string): Date {
-  return new Date(`${iso}T00:00:00`);
+  return parse(iso, ISO_DATE_FORMAT, new Date());
 }
 
 /** Epoch milliseconds for an ISO date + `HH:mm` pair. */
 export function toEpoch(dateIso: string, hhmm: string): number {
   const time = /^\d{1,2}:\d{2}$/.test(hhmm) ? hhmm : "00:00";
-  return new Date(`${dateIso}T${time.padStart(5, "0")}:00`).getTime();
+  return parse(`${dateIso} ${time}`, `${ISO_DATE_FORMAT} H:mm`, new Date()).getTime();
 }
 
 /** Whole minutes between two ISO-date + `HH:mm` moments (b − a). */
@@ -65,9 +66,6 @@ export function formatShortDate(dateIso: string): string {
  * (e.g. `"11. 07. 2026."`). Timezone-safe for the string case.
  */
 export function formatSerbianDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(`${date}T00:00:00`) : date;
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = String(d.getFullYear());
-  return `${dd}. ${mm}. ${yyyy}.`;
+  const d = typeof date === "string" ? fromIsoDate(date) : date;
+  return format(d, "dd. MM. yyyy.");
 }

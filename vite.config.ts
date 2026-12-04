@@ -31,6 +31,9 @@ const proxy = {
   },
 };
 
+// Per-worktree ports come from scripts/dev-ports.sh via mise. Unset → Vite default.
+const port = process.env.VITE_PORT ? Number(process.env.VITE_PORT) : undefined;
+
 export default defineConfig({
   // Public base path. Root by default; a project GitHub Pages site is served
   // under `/<repo>/`, so the deploy workflow sets `VITE_BASE=/<repo>/`.
@@ -41,6 +44,6 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-  server: { proxy },
-  preview: { proxy },
+  server: { port, strictPort: false, proxy },
+  preview: { port, strictPort: false, proxy },
 });

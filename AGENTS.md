@@ -7,21 +7,46 @@ one-transfer journeys. `CLAUDE.md` is a symlink to this file.
 
 - **Framework:** React 19 + TypeScript (strict)
 - **Build/dev:** Vite 8
+- **Toolchain and tasks:** mise (Node 26, pnpm 10.33.0, all tasks)
 - **Package manager:** pnpm
 - **Router:** React Router 7 (`react-router-dom`)
 - **UI:** shadcn/ui-style components + Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Lint/format:** Biome 2 (`pnpm check` / `pnpm lint` / `pnpm format`)
+- **Forms:** TanStack Form (`SearchForm`, `SettingsPage`)
+- **Dates:** date-fns (`lib/datetime.ts`)
+- **Tests:** Vitest (run with `TZ=Europe/Belgrade`)
+- **Lint/format:** Biome 2
+- **Deploy:** wrangler (dev dependency)
 - **Data SDK:** `@dusansimic/srbijavoz-sdk`, vendored under `src/lib/srbijavoz-sdk`
   (see § SDK)
 
 ## Commands
 
-- `pnpm dev` — dev server (with the upstream proxy, see § Networking)
-- `pnpm build` — `tsc` typecheck + `vite build`
-- `pnpm check` — Biome format + lint + import sort, with `--write`
-- `pnpm lint` — lint only
+Run `mise install` first. It installs Node and pnpm. Then run `mise run install`.
 
-Run `pnpm check` and `pnpm build` before every commit.
+- `mise run install` — install dependencies from the lockfile
+- `mise run dev` — dev server (with the upstream proxy, see § Networking)
+- `mise run build` — typecheck + `vite build`
+- `mise run preview` — preview the production build
+- `mise run check` — Biome format + lint + import sort, with `--write`
+- `mise run lint` — lint only
+- `mise run format` — format only
+- `mise run typecheck` — `tsc` for the app and for the Worker
+- `mise run test` — Vitest unit tests
+- `mise run worker:dev` — build, then run the Worker locally
+- `mise run deploy` — build, then deploy the Worker
+- `mise run ci` — Biome CI, typecheck, test, `vite build` (no file writes)
+
+The `package.json` scripts are the single source of commands. The mise tasks
+call them. Do not duplicate command logic in `mise.toml`.
+
+Run `mise run check` and `mise run ci` before every commit.
+
+## Ports and worktrees
+
+`scripts/dev-ports.sh` is sourced by mise (`[env]` in `mise.toml`). It hashes the
+repo root path with `cksum`. It exports `VITE_PORT` and `WRANGLER_PORT`. Each
+worktree gets its own ports, so parallel worktrees do not collide.
+`vite.config.ts` reads `VITE_PORT`. Do not hard-code ports.
 
 ## Project structure
 
@@ -33,6 +58,7 @@ src/
 │   └── theme-toggle.tsx
 ├── hooks/          # use-theme, use-stations, use-train-search
 ├── lib/
+│   ├── datetime.test.ts  # Vitest unit tests
 │   ├── srbijavoz-sdk/  # VENDORED SDK (third-party; excluded from lint)
 │   ├── sdk.ts      # configured SrbijaVoz client (proxy baseUrl + bound fetch)
 │   ├── transfers.ts    # one-transfer journey planner
@@ -42,6 +68,11 @@ src/
 ├── services/       # train-service.ts — the only module UI calls for data
 ├── App.tsx         # providers + router + layout
 └── main.tsx        # entry (#root)
+worker/             # Cloudflare Worker (index.ts) + its own tsconfig.json
+scripts/            # dev-ports.sh (per-worktree ports, sourced by mise)
+.github/workflows/  # ci.yml (jdx/mise-action, mise run install, mise run ci)
+mise.toml           # tool versions, env, tasks
+.nvmrc              # Node version for Cloudflare builds
 ```
 
 ## SDK
@@ -69,9 +100,9 @@ requests without a browser-like `User-Agent` (which the browser cannot set from
 
 - **Proxy:** `vite.config.ts` proxies `/redvoznje` → the upstream and injects a
   UA. The SDK's `baseUrl` is `/redvoznje` so all calls flow through it. This
-  proxy exists for `server` **and** `preview`. In production the same `/redvoznje`
-  path is served by the Cloudflare Pages Function (see § Deployment) — a plain
-  static host alone will not work.
+  proxy exists for `server` **and** `preview`. In production the Cloudflare Worker
+  serves the same `/redvoznje` path (see § Deployment). A plain static host
+  alone will not work.
 - **Bound fetch:** the SDK stores `fetch` as an instance field, so it must be
   passed a wrapper (`(i, init) => fetch(i, init)`) or the browser throws
   "Illegal invocation". Done in `src/lib/sdk.ts`.
@@ -87,16 +118,21 @@ In-repo config (all committed, nothing to configure by hand):
 
 - `worker/index.ts` — the Worker. Serves `dist` via the `ASSETS` binding and
   proxies `/redvoznje/*` to the upstream with the browser UA. It is bundled by
-  Wrangler, not by Vite, and is excluded from the app `tsc` build.
+  Wrangler, not by Vite. It is excluded from the app `tsc` build. It is
+  type-checked by `worker/tsconfig.json` (`pnpm typecheck` = `tsc && tsc -p worker`).
 - `wrangler.toml` — `main = worker/index.ts`, `[assets] directory = "./dist"` with
   `not_found_handling = "single-page-application"` (SPA fallback).
-- `.nvmrc` (Node 22) and `package.json#packageManager` (pnpm) pin the toolchain.
+- `mise.toml` pins Node 26 and pnpm. `package.json#packageManager` pins pnpm.
+- `.nvmrc` (Node 26) exists only for Cloudflare Workers Builds. It reads
+  `.nvmrc` or `NODE_VERSION`, not `mise.toml`. Change both files together.
+- `wrangler` and `@cloudflare/workers-types` are dev dependencies. Use
+  `pnpm exec wrangler …`, not `npx`.
 - `VITE_BASE` stays `/` — served from a custom-domain root.
 
-The build pipeline runs `pnpm build` then `npx wrangler deploy`. Every push to
+The build pipeline runs `pnpm build` then `pnpm exec wrangler deploy`. Every push to
 `main` (Git integration) rebuilds and redeploys. Custom domain + free SSL are set
 on the Worker. See README for the console steps. Local check:
-`pnpm build && npx wrangler dev`.
+`mise run worker:dev`.
 
 ## Features: search & transfers
 
@@ -130,13 +166,27 @@ on the Worker. See README for the console steps. Local check:
 - **Biome:** 2-space indent, double quotes, semicolons, trailing commas, ~90 col.
   The vendored SDK and `*.svg` are exempted via `biome.json` overrides.
 
+## Deviations from owner defaults
+
+The owner's default web-app stack is a Go backend, ConnectRPC with protobuf
+(buf), Postgres (sqlc, goose, pgx) and connect-query. This project does not use
+it on purpose:
+
+- The app has no own data, no users and no database.
+- The only server code is a small same-origin proxy Worker on Cloudflare Workers.
+- A Go service needs another host. It adds no value here.
+- There are no daemons, so there are no containers.
+
+Revisit this if the app gets accounts or stored data.
+
 ## Git & commits
 
-- **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`…).
+- A subagent that runs the Haiku model generates the commit messages.
+- Use **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`…).
+- Do not add an "authored by" or `Co-Authored-By` trailer.
 - **One feature / logical unit per commit.** Stage and commit related changes
   together, not the whole tree at once.
-- Generate messages with **`/caveman:caveman-commit`**.
-- Run `pnpm check` before committing.
+- Run `mise run check` and `mise run ci` before committing.
 
 ## References
 
