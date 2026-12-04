@@ -1,5 +1,8 @@
+import { useMemo } from "react";
 import { toEpoch } from "@/lib/datetime";
+import { sortJourneys } from "@/lib/transfers";
 import type { TransferJourney } from "@/lib/types";
+import { useSettingsStore } from "@/stores/settings";
 import { TransferJourneyCard } from "./TransferJourneyCard";
 
 export function TransferResults({
@@ -13,12 +16,18 @@ export function TransferResults({
   /** When true, keep departed journeys visible even for today. */
   showAll: boolean;
 }) {
+  const by = useSettingsStore((s) => s.transferSortBy);
+  const primary = useSettingsStore((s) => s.transferSortPrimary);
+  const sorted = useMemo(
+    () => sortJourneys(journeys, { by, primary }),
+    [journeys, by, primary],
+  );
   const visible =
     now !== null && !showAll
-      ? journeys.filter(
+      ? sorted.filter(
           (journey) => toEpoch(journey.arrivalDate, journey.arrivalTime) > now,
         )
-      : journeys;
+      : sorted;
 
   return (
     <div className="space-y-3">

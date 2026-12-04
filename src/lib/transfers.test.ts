@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DirectTrain, Station } from "@/lib/srbijavoz-sdk/types";
-import { planOneTransfer } from "@/lib/transfers";
+import {
+  DEFAULT_TRANSFER_SORT,
+  planOneTransfer,
+  sortJourneys,
+  type TransferSort,
+} from "@/lib/transfers";
+import type { TransferJourney } from "@/lib/types";
 
 const { searchDirect } = vi.hoisted(() => ({
   searchDirect:
@@ -353,5 +359,110 @@ describe("planOneTransfer ordering and limits", () => {
     const journeys = await planOneTransfer(A, B, DAY, [X]);
     expect(journeys).toHaveLength(1);
     expect(journeys[0]?.id).toBe("X:1@08:00>2@09:30");
+  });
+});
+
+function journey(
+  id: string,
+  dep: string,
+  arr: string,
+  opts: { depDate?: string; arrDate?: string } = {},
+): TransferJourney {
+  const depDate = opts.depDate ?? DAY;
+  const arrDate = opts.arrDate ?? depDate;
+  const toMin = (d: string, t: string) => Date.parse(`${d}T${t}:00Z`) / 60000;
+  return {
+    id,
+    transfer: X,
+    legs: [] as unknown as TransferJourney["legs"],
+    departureTime: dep,
+    departureDate: depDate,
+    arrivalTime: arr,
+    arrivalDate: arrDate,
+    totalMinutes: toMin(arrDate, arr) - toMin(depDate, dep),
+    waitMinutes: 10,
+  };
+}
+
+const ids = (list: TransferJourney[]) => list.map((j) => j.id);
+
+describe("sortJourneys", () => {
+  const a = journey("a", "05:20", "11:00");
+  const b = journey("b", "06:47", "09:30");
+  const c = journey("c", "08:47", "10:00");
+  const input = [a, b, c];
+
+  it("sorts by departure", () => {
+    expect(ids(sortJourneys(input, { by: "departure", primary: "arrival" }))).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("sorts by arrival", () => {
+    expect(ids(sortJourneys(input, { by: "arrival", primary: "departure" }))).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+  });
+
+  it("sorts by both, departure first", () => {
+    const tie = journey("t", "05:20", "10:00");
+    expect(ids(sortJourneys([a, tie], { by: "both", primary: "departure" }))).toEqual([
+      "t",
+      "a",
+    ]);
+  });
+
+  it("sorts by both, arrival first", () => {
+    const tie = journey("t", "07:00", "09:30");
+    expect(ids(sortJourneys([b, tie], { by: "both", primary: "arrival" }))).toEqual([
+      "b",
+      "t",
+    ]);
+  });
+
+  it("breaks full ties by total minutes, then id", () => {
+    const longer = journey("z", "05:00", "10:00");
+    const shorter = journey("y", "05:00", "10:00");
+    const other = journey("x", "05:00", "10:00");
+    expect(
+      ids(
+        sortJourneys([longer, shorter, other], { by: "departure", primary: "arrival" }),
+      ),
+    ).toEqual(["x", "y", "z"]);
+    const quick = journey("q", "05:00", "09:00");
+    const slow = journey("s", "04:00", "09:00");
+    expect(
+      ids(sortJourneys([slow, quick], { by: "arrival", primary: "departure" })),
+    ).toEqual(["q", "s"]);
+  });
+
+  it("orders journeys across midnight correctly", () => {
+    const late = journey("late", "23:30", "01:10", { arrDate: NEXT_DAY });
+    const early = journey("early", "23:50", "00:30", { arrDate: NEXT_DAY });
+    const morning = journey("morning", "06:00", "07:00");
+    expect(
+      ids(sortJourneys([late, morning, early], { by: "arrival", primary: "departure" })),
+    ).toEqual(["morning", "early", "late"]);
+    expect(
+      ids(sortJourneys([late, morning, early], { by: "departure", primary: "arrival" })),
+    ).toEqual(["morning", "late", "early"]);
+  });
+
+  it("does not mutate the input", () => {
+    const copy = [...input];
+    const out = sortJourneys(input, { by: "arrival", primary: "departure" });
+    expect(input).toEqual(copy);
+    expect(out).not.toBe(input);
+  });
+
+  it("falls back to the default for unknown values", () => {
+    const bad = { by: "nope", primary: "nope" } as unknown as TransferSort;
+    expect(ids(sortJourneys([c, b, a], bad))).toEqual(
+      ids(sortJourneys([c, b, a], DEFAULT_TRANSFER_SORT)),
+    );
   });
 });
