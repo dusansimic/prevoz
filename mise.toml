@@ -52,9 +52,10 @@ depends = ["build"]
 run = "pnpm exec wrangler deploy"
 
 [tasks.ci]
-description = "CI checks without writes: biome, typecheck, build"
+description = "CI checks without writes: biome, typecheck, test, build"
 run = [
   "pnpm exec biome ci .",
   "mise run typecheck",
+  "mise run test",
   "pnpm exec vite build",
 ]
