@@ -61,6 +61,10 @@ run = "pnpm test:e2e"
 description = "Run live smoke tests against the real upstream"
 run = "pnpm test:e2e:live"
 
+[tasks."test:e2e:prod"]
+description = "Run live smoke tests against production (E2E_BASE_URL overrides the URL)"
+run = "pnpm test:e2e:prod"
+
 [tasks."e2e:install"]
 description = "Install the Playwright Chromium browser and system deps"
 run = "pnpm e2e:install"
