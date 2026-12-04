@@ -39,6 +39,7 @@ Run `mise install` first. It installs Node and pnpm. Then run `mise run install`
 - `mise run e2e:install` — install Playwright Chromium and its system deps
 - `mise run test:e2e` — Playwright e2e tests with mocked upstream
 - `mise run test:e2e:live` — Playwright smoke tests against the real upstream
+- `mise run test:e2e:prod` — live smoke tests against production (`E2E_BASE_URL`)
 - `mise run worker:dev` — build, then run the Worker locally
 - `mise run deploy` — build, then deploy the Worker
 - `mise run ci:static` — Biome CI, typecheck, `vite build` (no file writes)
@@ -83,9 +84,9 @@ test/
 └── setup/          # integration setup (jest-dom, jsdom polyfills, MSW)
 e2e/                # Playwright specs, fixtures.ts (mocked upstream), live/
 scripts/            # dev-ports.sh (per-worktree ports, sourced by mise)
-.github/workflows/  # ci.yml (static, test, e2e jobs), e2e-live.yml (scheduled)
+.github/workflows/  # ci.yml (static, test, e2e, deploy, smoke jobs), e2e-live.yml (scheduled)
 mise.toml           # tool versions, env, tasks
-.nvmrc              # Node version for Cloudflare builds
+.nvmrc              # Node version hint (keep in sync with mise.toml)
 ```
 
 ## SDK
@@ -141,16 +142,26 @@ In-repo config (all committed, nothing to configure by hand):
 - `wrangler.toml` — `main = worker/index.ts`, `[assets] directory = "./dist"` with
   `not_found_handling = "single-page-application"` (SPA fallback).
 - `mise.toml` pins Node 26 and pnpm. `package.json#packageManager` pins pnpm.
-- `.nvmrc` (Node 26) exists only for Cloudflare Workers Builds. It reads
-  `.nvmrc` or `NODE_VERSION`, not `mise.toml`. Change both files together.
+- `.nvmrc` (Node 26) is a Node version hint for other tools. Change it together
+  with `mise.toml`.
 - `wrangler` and `@cloudflare/workers-types` are dev dependencies. Use
   `pnpm exec wrangler …`, not `npx`.
 - `VITE_BASE` stays `/` — served from a custom-domain root.
 
-The build pipeline runs `pnpm build` then `pnpm exec wrangler deploy`. Every push to
-`main` (Git integration) rebuilds and redeploys. Custom domain + free SSL are set
-on the Worker. See README for the console steps. Local check:
-`mise run worker:dev`.
+Cloudflare Git integration (Workers Builds) is not connected. GitHub Actions
+deploys. In `ci.yml`, the job `deploy` runs `mise run deploy` (build, then
+`wrangler deploy`). It runs only on a push to `main`, after `static`, `test` and
+`e2e` pass. It uses the GitHub environment `production` and the repository secrets
+`CLOUDFLARE_API_TOKEN` (token from the "Edit Cloudflare Workers" template) and
+`CLOUDFLARE_ACCOUNT_ID`. Then the job `smoke` runs `mise run test:e2e:prod`
+against production. If `CLOUDFLARE_API_TOKEN` is not set, `deploy` skips the
+deploy with a warning and `smoke` still checks production. Custom domain + free
+SSL are set on the Worker. See README.
+
+`mise run worker:dev` cannot reach the upstream on a local machine. The upstream
+`w3.srbvoz.rs` offers only TLS 1.2 with the cipher `ECDHE-RSA-AES128-SHA256`. Local
+`workerd` resets the handshake ("TLS handshake failed: Connection reset by peer").
+Production on the Cloudflare edge works.
 
 ## Features: search & transfers
 
@@ -205,6 +216,7 @@ Revisit this if the app gets accounts or stored data.
 | Integration | Vitest, jsdom, Testing Library | `src/**/*.int.test.{ts,tsx}` | MSW serves fixtures |
 | E2E | Playwright (Chromium, Pixel 7) | `e2e/*.spec.ts` | `page.route` serves fixtures |
 | Live smoke | Playwright | `e2e/live/*.spec.ts` | real upstream |
+| Prod smoke | Playwright | `e2e/live/*.spec.ts` | production site (`E2E_BASE_URL`) |
 
 - `vitest.config.ts` defines the `unit` and `integration` projects.
   `tsconfig.test.json` type-checks all tests (the app `tsconfig.json` excludes
@@ -221,13 +233,17 @@ Revisit this if the app gets accounts or stored data.
   from `e2e/fixtures.ts` to override a route (for example `fail(pattern, 500)`).
 - The live smoke runs only with `E2E_LIVE=1`. CI runs it weekly
   (`e2e-live.yml`, also manual). It does not gate pull requests.
+- `mise run test:e2e:prod` runs the live specs against production. It sets
+  `E2E_LIVE=1` and `E2E_BASE_URL` (default `https://prevoz.d4s4.xyz`). When
+  `E2E_BASE_URL` is set, `playwright.config.ts` starts no local server.
 - Locally, Vitest and Playwright leave two CPU cores free.
 - Query the DOM by role, label and Serbian text. No snapshot tests.
 
 CI (`ci.yml`) runs three parallel jobs on every pull request and push to
 `main`: **static** (`mise run ci:static`), **test** (`mise run test:coverage`,
 uploads `coverage`) and **e2e** (`mise run test:e2e`, caches the Playwright
-browser, uploads the report when it fails).
+browser, uploads the report when it fails). On a push to `main`, after these pass, **deploy**
+(`mise run deploy`) and then **smoke** (`mise run test:e2e:prod`) run.
 
 ## Git & commits
 

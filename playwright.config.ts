@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 const CI = !!process.env.CI;
 const PORT = Number(process.env.E2E_PORT ?? 4173);
 const LIVE = process.env.E2E_LIVE === "1";
+const BASE_URL = process.env.E2E_BASE_URL;
 
 export default defineConfig({
   testDir: "e2e",
@@ -14,17 +15,20 @@ export default defineConfig({
   workers: CI ? undefined : Math.max(1, os.availableParallelism() - 2),
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL ?? `http://localhost:${PORT}`,
     locale: "sr-Latn-RS",
     timezoneId: "Europe/Belgrade",
     trace: "on-first-retry",
   },
-  webServer: {
-    command: `pnpm exec vite build && pnpm exec vite preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !CI,
-    timeout: 180_000,
-  },
+  // With E2E_BASE_URL the tests run against a deployed site: no local server.
+  webServer: BASE_URL
+    ? undefined
+    : {
+        command: `pnpm exec vite build && pnpm exec vite preview --port ${PORT} --strictPort`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: !CI,
+        timeout: 180_000,
+      },
   projects: [
     {
       name: "chromium",
