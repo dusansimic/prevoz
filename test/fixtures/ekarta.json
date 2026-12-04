@@ -1,0 +1,28 @@
+[
+  {
+    "odsifra": 16052,
+    "dosifra": 16808,
+    "idvoz": 2101,
+    "brvoz": 12710,
+    "nazivvoz": "IC",
+    "rang": 2,
+    "rangs": "IC",
+    "cenau": 480.0,
+    "cenao": 480.0,
+    "vrsta_saobracaja": "U",
+    "soko": true
+  },
+  {
+    "odsifra": 16052,
+    "dosifra": 16808,
+    "idvoz": 2102,
+    "brvoz": 12642,
+    "nazivvoz": "IC",
+    "rang": 2,
+    "rangs": "IC",
+    "cenau": 410.0,
+    "cenao": 410.0,
+    "vrsta_saobracaja": "U",
+    "soko": true
+  }
+]
