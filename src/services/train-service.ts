@@ -25,10 +25,17 @@ function belgradeFirst(stations: Station[]): Station[] {
 
 let stationsPromise: Promise<Station[]> | null = null;
 
-/** Full station directory (~396), fetched once and cached for the session. */
+/**
+ * Search term that returns the full station directory. The upstream filters
+ * with SQL `LIKE`, and it returns an empty list for an empty term (so the SDK's
+ * `getStations()` returns nothing). The `%` wildcard matches every station.
+ */
+export const ALL_STATIONS_TERM = "%";
+
+/** Full station directory (~397), fetched once and cached for the session. */
 export function getStations(): Promise<Station[]> {
   if (!stationsPromise) {
-    stationsPromise = sv.getStations().catch((err) => {
+    stationsPromise = sv.searchStations(ALL_STATIONS_TERM).catch((err) => {
       stationsPromise = null; // allow retry after a failure
       throw err;
     });
