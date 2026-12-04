@@ -1,0 +1,103 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useSettingsStore } from "@/stores/settings";
+import { SettingsPage } from "./SettingsPage";
+
+const MIN_ERROR = "Minimalno vreme presedanja mora biti ceo broj veći od 0.";
+const MAX_ERROR =
+  "Maksimalno vreme presedanja mora biti ceo broj veći ili jednak minimumu.";
+
+function setup() {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <SettingsPage />
+    </MemoryRouter>,
+  );
+  const min = screen.getByLabelText("Minimalno vreme presedanja (min)");
+  const max = screen.getByLabelText("Maksimalno vreme čekanja (min)");
+  return { user, min, max };
+}
+
+async function fill(user: ReturnType<typeof userEvent.setup>, el: Element, text: string) {
+  await user.clear(el);
+  await user.type(el, text);
+}
+
+describe("SettingsPage", () => {
+  beforeEach(() => {
+    useSettingsStore.getState().reset();
+    localStorage.clear();
+  });
+
+  it("shows the current values", () => {
+    useSettingsStore.setState({ minTransferMinutes: 15, maxLayoverMinutes: 100 });
+    const { min, max } = setup();
+    expect(min).toHaveValue(15);
+    expect(max).toHaveValue(100);
+  });
+
+  it("saves edited values to the store", async () => {
+    const { user, min, max } = setup();
+    await fill(user, min, "20");
+    await fill(user, max, "90");
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+
+    expect(await screen.findByText("Sačuvano.")).toBeInTheDocument();
+    expect(useSettingsStore.getState().minTransferMinutes).toBe(20);
+    expect(useSettingsStore.getState().maxLayoverMinutes).toBe(90);
+  });
+
+  it.each([
+    ["negative", "-5"],
+    ["zero", "0"],
+    ["decimal", "2.5"],
+    ["empty", ""],
+  ])("rejects a %s minimum", async (_name, value) => {
+    const { user, min } = setup();
+    await user.clear(min);
+    if (value) await user.type(min, value);
+    expect(await screen.findByText(MIN_ERROR)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+    expect(screen.queryByText("Sačuvano.")).not.toBeInTheDocument();
+    expect(useSettingsStore.getState().minTransferMinutes).toBe(10);
+  });
+
+  it("rejects a maximum smaller than the minimum", async () => {
+    const { user, max } = setup();
+    await fill(user, max, "5");
+    expect(await screen.findByText(MAX_ERROR)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+    expect(screen.queryByText("Sačuvano.")).not.toBeInTheDocument();
+    expect(useSettingsStore.getState().maxLayoverMinutes).toBe(240);
+  });
+
+  it("re-validates the maximum when the minimum grows past it", async () => {
+    const { user, min } = setup();
+    await fill(user, min, "300");
+    expect(await screen.findByText(MAX_ERROR)).toBeInTheDocument();
+  });
+
+  it("resets to the defaults", async () => {
+    useSettingsStore.setState({ minTransferMinutes: 15, maxLayoverMinutes: 100 });
+    const { user, min, max } = setup();
+    await user.click(screen.getByRole("button", { name: "Vrati na podrazumevano" }));
+
+    expect(min).toHaveValue(10);
+    expect(max).toHaveValue(240);
+    expect(useSettingsStore.getState().minTransferMinutes).toBe(10);
+    expect(useSettingsStore.getState().maxLayoverMinutes).toBe(240);
+  });
+
+  it("links back to the search page", () => {
+    setup();
+    expect(screen.getByRole("link", { name: /Nazad na pretragu/ })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+});

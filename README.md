@@ -13,9 +13,13 @@ mise run install    # install dependencies
 mise run dev        # dev server (proxies /redvoznje to the upstream site)
 mise run build      # typecheck + production build to dist/
 mise run check      # Biome format + lint (writes changes)
-mise run test       # unit tests
-mise run ci         # all CI checks, no file writes
+mise run test       # unit + integration tests (Vitest)
+mise run test:e2e   # e2e tests (Playwright, mocked upstream)
+mise run ci         # static checks + unit/integration tests, no file writes
 ```
+
+Run `mise run e2e:install` once before the first e2e run. See `AGENTS.md`
+§ Testing for the test layers.
 
 Each git worktree gets its own dev port. See `AGENTS.md`.
 

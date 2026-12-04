@@ -1,0 +1,83 @@
+[
+  {
+    "IDVOZA": 2101,
+    "KASNI": "",
+    "BROJVOZA": "12710     ",
+    "DATUMDOLASKA": "",
+    "SFZADNJALOK": "",
+    "ZADNJALOKACIJA": 0,
+    "VREME": "",
+    "AKTIVANVOZ": 0,
+    "ukvrvoznje": 48,
+    "stigo": 0,
+    "RANG": "4",
+    "PONUDA": "ABvIRW    ",
+    "stanicavoza": [
+      {
+        "NAZIV": "BEOGRAD CENTAR              ",
+        "DOLAZAK": "06:10",
+        "POLAZAK": "06:10",
+        "RBSTANICE": 1,
+        "NAZIV1": "BEOGRAD CENTAR              ",
+        "Osenci": 1,
+        "Sifra": 16052,
+        "vremevoznje": 0
+      },
+      {
+        "NAZIV": "NOVI BEOGRAD                ",
+        "DOLAZAK": "06:17",
+        "POLAZAK": "06:18",
+        "RBSTANICE": 2,
+        "NAZIV1": "NOVI BEOGRAD                ",
+        "Osenci": 1,
+        "Sifra": 16003,
+        "vremevoznje": 7
+      },
+      {
+        "NAZIV": "ZEMUN                       ",
+        "DOLAZAK": "06:25",
+        "POLAZAK": "06:26",
+        "RBSTANICE": 3,
+        "NAZIV1": "ZEMUN                       ",
+        "Osenci": 1,
+        "Sifra": 16002,
+        "vremevoznje": 7
+      },
+      {
+        "NAZIV": "STARA PAZOVA                ",
+        "DOLAZAK": "06:37",
+        "POLAZAK": "06:38",
+        "RBSTANICE": 4,
+        "NAZIV1": "STARA PAZOVA                ",
+        "Osenci": 1,
+        "Sifra": 16004,
+        "vremevoznje": 11
+      },
+      {
+        "NAZIV": "NOVI SAD                    ",
+        "DOLAZAK": "06:58",
+        "POLAZAK": "06:58",
+        "RBSTANICE": 5,
+        "NAZIV1": "NOVI SAD                    ",
+        "Osenci": 1,
+        "Sifra": 16808,
+        "vremevoznje": 20
+      },
+      {
+        "NAZIV": "PETROVARADIN                ",
+        "DOLAZAK": "07:05",
+        "POLAZAK": "07:06",
+        "RBSTANICE": 6,
+        "NAZIV1": "PETROVARADIN                ",
+        "Osenci": 0,
+        "Sifra": 16807,
+        "vremevoznje": 7
+      }
+    ],
+    "tarifskiuslovi": [],
+    "predjenaputanja": null,
+    "putanja": "",
+    "cena1": 1320,
+    "cena2": 880
+  }
+]

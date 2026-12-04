@@ -13,7 +13,8 @@ one-transfer journeys. `CLAUDE.md` is a symlink to this file.
 - **UI:** shadcn/ui-style components + Tailwind CSS v4 (`@tailwindcss/vite`)
 - **Forms:** TanStack Form (`SearchForm`, `SettingsPage`)
 - **Dates:** date-fns (`lib/datetime.ts`)
-- **Tests:** Vitest (run with `TZ=Europe/Belgrade`)
+- **Tests:** Vitest (unit + integration, run with `TZ=Europe/Belgrade`),
+  Testing Library + jsdom + MSW (integration), Playwright (e2e). See § Testing
 - **Lint/format:** Biome 2
 - **Deploy:** wrangler (dev dependency)
 - **Data SDK:** `@dusansimic/srbijavoz-sdk`, vendored under `src/lib/srbijavoz-sdk`
@@ -30,11 +31,18 @@ Run `mise install` first. It installs Node and pnpm. Then run `mise run install`
 - `mise run check` — Biome format + lint + import sort, with `--write`
 - `mise run lint` — lint only
 - `mise run format` — format only
-- `mise run typecheck` — `tsc` for the app and for the Worker
-- `mise run test` — Vitest unit tests
+- `mise run typecheck` — `tsc` for the app, the tests (`tsconfig.test.json`) and the Worker
+- `mise run test` — Vitest unit and integration tests
+- `mise run test:unit` — unit tests only (node)
+- `mise run test:integration` — integration tests only (jsdom + MSW)
+- `mise run test:coverage` — unit and integration tests with coverage (`coverage/`)
+- `mise run e2e:install` — install Playwright Chromium and its system deps
+- `mise run test:e2e` — Playwright e2e tests with mocked upstream
+- `mise run test:e2e:live` — Playwright smoke tests against the real upstream
 - `mise run worker:dev` — build, then run the Worker locally
 - `mise run deploy` — build, then deploy the Worker
-- `mise run ci` — Biome CI, typecheck, test, `vite build` (no file writes)
+- `mise run ci:static` — Biome CI, typecheck, `vite build` (no file writes)
+- `mise run ci` — `ci:static`, then unit and integration tests (no file writes)
 
 The `package.json` scripts are the single source of commands. The mise tasks
 call them. Do not duplicate command logic in `mise.toml`.
@@ -44,9 +52,10 @@ Run `mise run check` and `mise run ci` before every commit.
 ## Ports and worktrees
 
 `scripts/dev-ports.sh` is sourced by mise (`[env]` in `mise.toml`). It hashes the
-repo root path with `cksum`. It exports `VITE_PORT` and `WRANGLER_PORT`. Each
-worktree gets its own ports, so parallel worktrees do not collide.
-`vite.config.ts` reads `VITE_PORT`. Do not hard-code ports.
+repo root path with `cksum`. It exports `VITE_PORT`, `WRANGLER_PORT` and
+`E2E_PORT`. Each worktree gets its own ports, so parallel worktrees do not
+collide. `vite.config.ts` reads `VITE_PORT`. `playwright.config.ts` reads
+`E2E_PORT` (the `vite preview` server for e2e). Do not hard-code ports.
 
 ## Project structure
 
@@ -58,7 +67,6 @@ src/
 │   └── theme-toggle.tsx
 ├── hooks/          # use-theme, use-stations, use-train-search
 ├── lib/
-│   ├── datetime.test.ts  # Vitest unit tests
 │   ├── srbijavoz-sdk/  # VENDORED SDK (third-party; excluded from lint)
 │   ├── sdk.ts      # configured SrbijaVoz client (proxy baseUrl + bound fetch)
 │   ├── transfers.ts    # one-transfer journey planner
@@ -69,8 +77,13 @@ src/
 ├── App.tsx         # providers + router + layout
 └── main.tsx        # entry (#root)
 worker/             # Cloudflare Worker (index.ts) + its own tsconfig.json
+test/
+├── fixtures/       # upstream responses + routeUpstream() (shared by MSW and e2e)
+├── msw/            # MSW server and handlers (integration tests)
+└── setup/          # integration setup (jest-dom, jsdom polyfills, MSW)
+e2e/                # Playwright specs, fixtures.ts (mocked upstream), live/
 scripts/            # dev-ports.sh (per-worktree ports, sourced by mise)
-.github/workflows/  # ci.yml (jdx/mise-action, mise run install, mise run ci)
+.github/workflows/  # ci.yml (static, test, e2e jobs), e2e-live.yml (scheduled)
 mise.toml           # tool versions, env, tasks
 .nvmrc              # Node version for Cloudflare builds
 ```
@@ -91,6 +104,11 @@ for Vite). To switch to the published package:
 Always go through `src/services/train-service.ts`; never import the SDK from a
 component. `train-service` handles station caching, Belgrade-first ordering,
 direct search, transfer planning, and details.
+
+The upstream station search returns `[]` for an empty term, so the SDK's
+`getStations()` does not work. `train-service` calls `searchStations("%")`
+(`ALL_STATIONS_TERM`). The upstream filters with SQL `LIKE`, so `%` matches all
+stations.
 
 ## Networking (important)
 
@@ -179,6 +197,38 @@ it on purpose:
 
 Revisit this if the app gets accounts or stored data.
 
+## Testing
+
+| Layer | Tool | Files | Network |
+|---|---|---|---|
+| Unit | Vitest, node | `src/**/*.test.ts`, `worker/**/*.test.ts`, `test/**/*.test.ts` | SDK, `fetch` mocked |
+| Integration | Vitest, jsdom, Testing Library | `src/**/*.int.test.{ts,tsx}` | MSW serves fixtures |
+| E2E | Playwright (Chromium, Pixel 7) | `e2e/*.spec.ts` | `page.route` serves fixtures |
+| Live smoke | Playwright | `e2e/live/*.spec.ts` | real upstream |
+
+- `vitest.config.ts` defines the `unit` and `integration` projects.
+  `tsconfig.test.json` type-checks all tests (the app `tsconfig.json` excludes
+  them).
+- `test/fixtures/` is the single source of fake upstream data. MSW
+  (`test/msw/handlers.ts`) and Playwright (`e2e/fixtures.ts`) both call
+  `routeUpstream()`. The fixtures act like the real upstream (for example, an
+  empty station term returns `[]`). `test/fixtures/fixtures.test.ts` checks
+  that all fixtures parse with the vendored SDK parsers.
+- All fixture dates are `2026-06-15`. Tests fake only `Date` (not timers) to
+  that day: `vi.useFakeTimers({ toFake: ["Date"] })` in integration tests,
+  `page.clock.setFixedTime` in e2e (done by the `mockUpstream` auto fixture).
+- E2E builds the app and runs `vite preview` on `E2E_PORT`. Use `mockUpstream`
+  from `e2e/fixtures.ts` to override a route (for example `fail(pattern, 500)`).
+- The live smoke runs only with `E2E_LIVE=1`. CI runs it weekly
+  (`e2e-live.yml`, also manual). It does not gate pull requests.
+- Locally, Vitest and Playwright leave two CPU cores free.
+- Query the DOM by role, label and Serbian text. No snapshot tests.
+
+CI (`ci.yml`) runs three parallel jobs on every pull request and push to
+`main`: **static** (`mise run ci:static`), **test** (`mise run test:coverage`,
+uploads `coverage`) and **e2e** (`mise run test:e2e`, caches the Playwright
+browser, uploads the report when it fails).
+
 ## Git & commits
 
 - A subagent that runs the Haiku model generates the commit messages.
@@ -186,7 +236,8 @@ Revisit this if the app gets accounts or stored data.
 - Do not add an "authored by" or `Co-Authored-By` trailer.
 - **One feature / logical unit per commit.** Stage and commit related changes
   together, not the whole tree at once.
-- Run `mise run check` and `mise run ci` before committing.
+- Run `mise run check` and `mise run ci` before committing. When you change UI,
+  also run `mise run test:e2e`.
 
 ## References
 

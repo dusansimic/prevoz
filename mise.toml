@@ -38,8 +38,32 @@ description = "TypeScript typecheck"
 run = "pnpm typecheck"
 
 [tasks.test]
-description = "Run unit tests"
+description = "Run unit and integration tests"
 run = "pnpm test"
+
+[tasks."test:unit"]
+description = "Run unit tests (node)"
+run = "pnpm test:unit"
+
+[tasks."test:integration"]
+description = "Run integration tests (jsdom + MSW)"
+run = "pnpm test:integration"
+
+[tasks."test:coverage"]
+description = "Run unit and integration tests with coverage"
+run = "pnpm test:coverage"
+
+[tasks."test:e2e"]
+description = "Run Playwright e2e tests with mocked upstream (port from E2E_PORT)"
+run = "pnpm test:e2e"
+
+[tasks."test:e2e:live"]
+description = "Run live smoke tests against the real upstream"
+run = "pnpm test:e2e:live"
+
+[tasks."e2e:install"]
+description = "Install the Playwright Chromium browser and system deps"
+run = "pnpm e2e:install"
 
 [tasks."worker:dev"]
 description = "Run the Cloudflare Worker locally (port from WRANGLER_PORT)"
@@ -51,11 +75,15 @@ description = "Build and deploy the Worker to Cloudflare"
 depends = ["build"]
 run = "pnpm exec wrangler deploy"
 
-[tasks.ci]
-description = "CI checks without writes: biome, typecheck, test, build"
+[tasks."ci:static"]
+description = "Static checks: biome, typecheck, build (no writes)"
 run = [
   "pnpm exec biome ci .",
   "mise run typecheck",
-  "mise run test",
   "pnpm exec vite build",
 ]
+
+[tasks.ci]
+description = "CI checks without writes: static checks and tests"
+depends = ["ci:static"]
+run = "mise run test"
