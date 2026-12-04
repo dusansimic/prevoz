@@ -1,5 +1,6 @@
+import { useForm, useStore } from "@tanstack/react-form";
 import { ArrowRightLeft, CalendarIcon, Search } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,13 +27,30 @@ export function SearchForm({
   busy,
   onSearch,
 }: SearchFormProps) {
-  const [from, setFrom] = useState<Station | null>(null);
-  const [to, setTo] = useState<Station | null>(null);
-  const [date, setDate] = useState<Date>(() => new Date());
   const [dateOpen, setDateOpen] = useState(false);
-  const [withTransfers, setWithTransfers] = useState(false);
   const isMobile = useIsMobile();
 
+  const form = useForm({
+    defaultValues: {
+      from: null as Station | null,
+      to: null as Station | null,
+      date: new Date(),
+      withTransfers: false,
+    },
+    onSubmit: ({ value }) => {
+      const { from, to, date, withTransfers } = value;
+      if (!from || !to || from.code === to.code) return;
+      onSearch({
+        from,
+        to,
+        dateIso: toIsoDate(date),
+        withTransfers,
+      });
+    },
+  });
+
+  const from = useStore(form.store, (state) => state.values.from);
+  const to = useStore(form.store, (state) => state.values.to);
   const sameStation = from !== null && from.code === to?.code;
   const canSearch = from !== null && to !== null && !sameStation;
 
@@ -41,36 +59,37 @@ export function SearchForm({
   today.setHours(0, 0, 0, 0);
 
   function swap() {
-    setFrom(to);
-    setTo(from);
-  }
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!from || !to || !canSearch) return;
-    onSearch({
-      from,
-      to,
-      dateIso: toIsoDate(date),
-      withTransfers,
-    });
+    const { from: currentFrom, to: currentTo } = form.state.values;
+    form.setFieldValue("from", currentTo);
+    form.setFieldValue("to", currentFrom);
   }
 
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void form.handleSubmit();
+          }}
+          className="space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end">
             <div className="space-y-1.5">
               <Label htmlFor="from">Polazna stanica</Label>
-              <StationCombobox
-                id="from"
-                stations={stations}
-                value={from}
-                onChange={setFrom}
-                loading={stationsLoading}
-                placeholder="Npr. Beograd Centar…"
-              />
+              <form.Field name="from">
+                {(field) => (
+                  <StationCombobox
+                    id="from"
+                    stations={stations}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    loading={stationsLoading}
+                    placeholder="Npr. Beograd Centar…"
+                  />
+                )}
+              </form.Field>
             </div>
 
             <Button
@@ -86,60 +105,68 @@ export function SearchForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="to">Odredišna stanica</Label>
-              <StationCombobox
-                id="to"
-                stations={stations}
-                value={to}
-                onChange={setTo}
-                loading={stationsLoading}
-                placeholder="Bilo koja stanica…"
-              />
+              <form.Field name="to">
+                {(field) => (
+                  <StationCombobox
+                    id="to"
+                    stations={stations}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    loading={stationsLoading}
+                    placeholder="Bilo koja stanica…"
+                  />
+                )}
+              </form.Field>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
             <div className="space-y-1.5">
               <Label htmlFor="date">Datum</Label>
-              {isMobile ? (
-                <Input
-                  id="date"
-                  type="date"
-                  value={toIsoDate(date)}
-                  min={toIsoDate(today)}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    if (value) setDate(fromIsoDate(value));
-                  }}
-                />
-              ) : (
-                <Popover open={dateOpen} onOpenChange={setDateOpen}>
-                  <PopoverTrigger asChild>
-                    <Button
+              <form.Field name="date">
+                {(field) =>
+                  isMobile ? (
+                    <Input
                       id="date"
-                      type="button"
-                      variant="outline"
-                      className="w-full justify-start font-normal"
-                    >
-                      <CalendarIcon className="opacity-70" />
-                      {formatSerbianDate(date)}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={date}
-                      onSelect={(selected) => {
-                        if (selected) {
-                          setDate(selected);
-                          setDateOpen(false);
-                        }
+                      type="date"
+                      value={toIsoDate(field.state.value)}
+                      min={toIsoDate(today)}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        if (value) field.handleChange(fromIsoDate(value));
                       }}
-                      disabled={{ before: today }}
-                      autoFocus
                     />
-                  </PopoverContent>
-                </Popover>
-              )}
+                  ) : (
+                    <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          id="date"
+                          type="button"
+                          variant="outline"
+                          className="w-full justify-start font-normal"
+                        >
+                          <CalendarIcon className="opacity-70" />
+                          {formatSerbianDate(field.state.value)}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.state.value}
+                          onSelect={(selected) => {
+                            if (selected) {
+                              field.handleChange(selected);
+                              setDateOpen(false);
+                            }
+                          }}
+                          disabled={{ before: today }}
+                          autoFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  )
+                }
+              </form.Field>
             </div>
           </div>
 
@@ -148,11 +175,15 @@ export function SearchForm({
               <Label htmlFor="transfers" className="cursor-pointer">
                 Traži i putovanja sa jednim presedanjem
               </Label>
-              <Switch
-                id="transfers"
-                checked={withTransfers}
-                onCheckedChange={setWithTransfers}
-              />
+              <form.Field name="withTransfers">
+                {(field) => (
+                  <Switch
+                    id="transfers"
+                    checked={field.state.value}
+                    onCheckedChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
             </div>
           </div>
 
