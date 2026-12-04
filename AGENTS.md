@@ -176,6 +176,8 @@ Production on the Cloudflare edge works.
   max-layover bounds are user-configurable on the **Settings** page (`/settings`),
   persisted via the zustand store in `stores/settings.ts`; unset → the defaults
   in `lib/transfers.ts`. `use-train-search` reads them at search time.
+- Display order of transfer journeys is set on the Settings page
+  (`sortJourneys` in `lib/transfers.ts`). The default is departure, then arrival.
 - Station selectors filter the cached directory locally, accent-insensitive
   (`foldText`); typing does not hit the network.
 
