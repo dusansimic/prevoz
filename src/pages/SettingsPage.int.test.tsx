@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -99,5 +99,43 @@ describe("SettingsPage", () => {
       "href",
       "/",
     );
+  });
+
+  it("shows the current sort setting", () => {
+    useSettingsStore.setState({ transferSortBy: "arrival" });
+    setup();
+    expect(screen.getByRole("radio", { name: "Vremenu dolaska" })).toBeChecked();
+  });
+
+  it("shows 'Prvo sortiraj po' only when Oba is selected", async () => {
+    const { user } = setup();
+    expect(screen.getByText("Prvo sortiraj po")).toBeInTheDocument();
+    const by = within(screen.getByRole("radiogroup", { name: "Sortiraj po" }));
+    await user.click(by.getByRole("radio", { name: "Vremenu polaska" }));
+    expect(screen.queryByText("Prvo sortiraj po")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Oba" }));
+    expect(screen.getByText("Prvo sortiraj po")).toBeInTheDocument();
+  });
+
+  it("saves the sort setting to the store", async () => {
+    const { user } = setup();
+    const primary = within(screen.getByRole("radiogroup", { name: "Prvo sortiraj po" }));
+    await user.click(primary.getByRole("radio", { name: "Vremenu dolaska" }));
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+    expect(await screen.findByText("Sačuvano.")).toBeInTheDocument();
+    expect(useSettingsStore.getState().transferSortBy).toBe("both");
+    expect(useSettingsStore.getState().transferSortPrimary).toBe("arrival");
+  });
+
+  it("resets the sort setting to the default", async () => {
+    useSettingsStore.setState({
+      transferSortBy: "arrival",
+      transferSortPrimary: "arrival",
+    });
+    const { user } = setup();
+    await user.click(screen.getByRole("button", { name: "Vrati na podrazumevano" }));
+    expect(useSettingsStore.getState().transferSortBy).toBe("both");
+    expect(useSettingsStore.getState().transferSortPrimary).toBe("departure");
+    expect(screen.getByRole("radio", { name: "Oba" })).toBeChecked();
   });
 });

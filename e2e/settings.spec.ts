@@ -53,4 +53,31 @@ test.describe("settings", () => {
     await expect(min).toHaveValue(defaultMin);
     await expect(max).toHaveValue(defaultMax);
   });
+
+  test("keeps the saved sort order after a reload", async ({ page }) => {
+    await page.goto("/settings");
+    const by = page.getByRole("radiogroup", { name: "Sortiraj po", exact: true });
+    await expect(by.getByRole("radio", { name: "Oba" })).toBeChecked();
+    const primary = page.getByRole("radiogroup", { name: "Prvo sortiraj po" });
+    await expect(primary.getByRole("radio", { name: "Vremenu polaska" })).toBeChecked();
+
+    await primary.getByRole("radio", { name: "Vremenu dolaska" }).click();
+    await page.getByRole("button", { name: "Sačuvaj" }).click();
+    await expect(page.getByText("Sačuvano.")).toBeVisible();
+
+    await page.reload();
+    await expect(
+      page
+        .getByRole("radiogroup", { name: "Prvo sortiraj po" })
+        .getByRole("radio", { name: "Vremenu dolaska" }),
+    ).toBeChecked();
+
+    await page
+      .getByRole("radiogroup", { name: "Sortiraj po", exact: true })
+      .getByRole("radio", { name: "Vremenu polaska" })
+      .click();
+    await expect(page.getByRole("radiogroup", { name: "Prvo sortiraj po" })).toHaveCount(
+      0,
+    );
+  });
 });
