@@ -219,7 +219,7 @@ describe("planTransfers", () => {
     const { planTransfers } = await load();
     const result = [{ id: "j" }];
     mocks.planOneTransfer.mockResolvedValue(result);
-    const options = { minTransferMinutes: 5, maxJourneys: 3 };
+    const options = { minTransferMinutes: 5, maxTransferMinutes: 120 };
     const out = await planTransfers(
       st("6", "NOVI SAD"),
       st("9", "SUBOTICA"),

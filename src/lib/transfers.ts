@@ -7,8 +7,6 @@ export interface TransferSearchOptions {
   minTransferMinutes?: number;
   /** Skip connections with a layover longer than this. Default 240 (4 h). */
   maxTransferMinutes?: number;
-  /** Cap on returned journeys after sorting. Default 15. */
-  maxJourneys?: number;
   /** Concurrent upstream searches. Default 4 (be gentle on the site). */
   concurrency?: number;
   /** Called after each candidate station is checked. */
@@ -24,6 +22,7 @@ export interface TransferSearchOptions {
  * puts Belgrade stations first, then everything else (see train-service). For
  * each candidate the planner queries direct trains on both legs and pairs each
  * first leg with the earliest second leg that leaves after a valid layover.
+ * It returns every valid journey (no cap), sorted by arrival.
  */
 export async function planOneTransfer(
   from: Station,
@@ -35,7 +34,6 @@ export async function planOneTransfer(
   const {
     minTransferMinutes = 10,
     maxTransferMinutes = 240,
-    maxJourneys = 15,
     concurrency = 4,
     onProgress,
     signal,
@@ -75,13 +73,11 @@ export async function planOneTransfer(
     for (const j of list) journeys.set(j.id, j);
   }
 
-  return [...journeys.values()]
-    .sort((a, b) => {
-      const arr =
-        toEpoch(a.arrivalDate, a.arrivalTime) - toEpoch(b.arrivalDate, b.arrivalTime);
-      return arr !== 0 ? arr : a.totalMinutes - b.totalMinutes;
-    })
-    .slice(0, maxJourneys);
+  return [...journeys.values()].sort((a, b) => {
+    const arr =
+      toEpoch(a.arrivalDate, a.arrivalTime) - toEpoch(b.arrivalDate, b.arrivalTime);
+    return arr !== 0 ? arr : a.totalMinutes - b.totalMinutes;
+  });
 }
 
 export type TransferSortKey = "departure" | "arrival";

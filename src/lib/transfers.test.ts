@@ -324,20 +324,7 @@ describe("planOneTransfer ordering and limits", () => {
     expect(journeys.map((j) => j.transfer.code)).toEqual(["Y", "X"]);
   });
 
-  it("caps the result at maxJourneys, keeping the earliest arrivals", async () => {
-    fakeRelations({
-      "A>X": [train("1", "08:00", "09:00")],
-      "X>B": [train("2", "09:30", "12:00")],
-      "A>Y": [train("3", "08:00", "09:00")],
-      "Y>B": [train("4", "09:30", "10:00")],
-      "A>Z": [train("5", "08:00", "09:00")],
-      "Z>B": [train("6", "09:30", "11:00")],
-    });
-    const journeys = await planOneTransfer(A, B, DAY, [X, Y, Z], { maxJourneys: 2 });
-    expect(journeys.map((j) => j.transfer.code)).toEqual(["Y", "Z"]);
-  });
-
-  it("defaults maxJourneys to 15", async () => {
+  it("returns every valid journey (no cap)", async () => {
     const relations: Record<string, Result> = {};
     const candidates: Station[] = [];
     for (let i = 0; i < 20; i++) {
@@ -346,8 +333,14 @@ describe("planOneTransfer ordering and limits", () => {
       relations[`A>${s.code}`] = [train(`a${i}`, "08:00", "09:00")];
       relations[`${s.code}>B`] = [train(`b${i}`, "09:30", "10:30")];
     }
+    const late = station("LATE");
+    candidates.push(late);
+    relations[`A>${late.code}`] = [train("a-late", "21:00", "22:00")];
+    relations[`${late.code}>B`] = [train("b-late", "22:30", "23:30")];
     fakeRelations(relations);
-    expect(await planOneTransfer(A, B, DAY, candidates)).toHaveLength(15);
+    const journeys = await planOneTransfer(A, B, DAY, candidates);
+    expect(journeys).toHaveLength(21);
+    expect(journeys.at(-1)?.transfer.code).toBe("LATE");
   });
 
   it("dedupes journeys with the same id", async () => {
