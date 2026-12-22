@@ -2,32 +2,24 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import {
+  EKARTA_UPSTREAM,
+  TIMETABLE_UPSTREAM,
+  toEkartaPath,
+  USER_AGENT,
+} from "./worker/upstream";
 
-const UPSTREAM = "https://w3.srbvoz.rs";
-const EKARTA_UPSTREAM = "https://webapi1.srbvoz.rs";
-const BROWSER_UA =
-  "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0";
-
-// The timetable site sends no CORS headers, so the browser cannot call it
-// directly, and it 404s any request without a browser-like User-Agent (which
-// the browser is not allowed to set from fetch). Proxy `/redvoznje` to the
-// upstream site and inject a UA. The SDK is pointed at `/redvoznje` in
-// src/lib/sdk.ts so every call flows through here.
-//
-// The e-karta ticket shop API (`webapi1.srbvoz.rs/eKarta`) has the exact same
-// constraints, so `/ekarta` gets identical treatment; the path is rewritten to
-// the upstream's capital-K `/eKarta`. See src/lib/ekarta.ts.
+// The Srbija Voz sites send no CORS headers, so the browser cannot call them
+// directly. Proxy `/redvoznje` (timetable) and `/ekarta` (ticket shop) to them.
+// The Worker does the same in production (worker/index.ts).
+const headers = { "User-Agent": USER_AGENT };
 const proxy = {
-  "/redvoznje": {
-    target: UPSTREAM,
-    changeOrigin: true,
-    headers: { "User-Agent": BROWSER_UA },
-  },
+  "/redvoznje": { target: TIMETABLE_UPSTREAM, changeOrigin: true, headers },
   "/ekarta": {
     target: EKARTA_UPSTREAM,
     changeOrigin: true,
-    headers: { "User-Agent": BROWSER_UA },
-    rewrite: (p: string) => p.replace(/^\/ekarta/, "/eKarta"),
+    headers,
+    rewrite: toEkartaPath,
   },
 };
 

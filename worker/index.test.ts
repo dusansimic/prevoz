@@ -3,9 +3,6 @@ import worker from "./index";
 
 type Env = Parameters<typeof worker.fetch>[1];
 
-const BROWSER_UA =
-  "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0";
-
 const upstreamFetch = vi.fn<typeof fetch>();
 const assetsFetch = vi.fn<(request: Request) => Promise<Response>>();
 const env = { ASSETS: { fetch: assetsFetch } } as unknown as Env;
@@ -32,11 +29,11 @@ afterEach(() => {
 });
 
 describe("worker /redvoznje proxy", () => {
-  it("forwards path and query to the timetable upstream with the browser UA", async () => {
+  it("forwards path and query to the timetable upstream with the Prevoz UA", async () => {
     await call("/redvoznje/x?y=1&z=2");
     const { url, headers } = upstreamCall();
     expect(url).toBe("https://w3.srbvoz.rs/redvoznje/x?y=1&z=2");
-    expect(headers.get("user-agent")).toBe(BROWSER_UA);
+    expect(headers.get("user-agent")).toBe("Prevoz/1.0");
     expect(assetsFetch).not.toHaveBeenCalled();
   });
 
@@ -53,7 +50,7 @@ describe("worker /ekarta proxy", () => {
     expect(url).toBe(
       "https://webapi1.srbvoz.rs/eKarta/api/listavozova/ListaVozova_Web?stanicaod=16052&datum=6-15-2026",
     );
-    expect(headers.get("user-agent")).toBe(BROWSER_UA);
+    expect(headers.get("user-agent")).toBe("Prevoz/1.0");
     expect(assetsFetch).not.toHaveBeenCalled();
   });
 });
