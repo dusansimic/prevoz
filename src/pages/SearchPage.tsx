@@ -103,7 +103,7 @@ function Note({ children }: { children: ReactNode }) {
 function ErrorNote({ message }: { message: string | null }) {
   return (
     <p role="alert" className="text-destructive wrap-anywhere">
-      Greška: {message}
+      {message}
     </p>
   );
 }

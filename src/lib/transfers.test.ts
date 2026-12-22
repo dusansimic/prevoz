@@ -10,12 +10,10 @@ import type { TransferJourney } from "@/lib/types";
 
 const { searchDirect } = vi.hoisted(() => ({
   searchDirect:
-    vi.fn<
-      (params: { from: Station; to: Station; date: string }) => Promise<DirectTrain[]>
-    >(),
+    vi.fn<(from: Station, to: Station, dateIso: string) => Promise<DirectTrain[]>>(),
 }));
 
-vi.mock("@/lib/sdk", () => ({ sv: { searchDirect } }));
+vi.mock("@/lib/timetable", () => ({ timetable: { searchDirect } }));
 
 const DAY = "2026-06-15";
 const NEXT_DAY = "2026-06-16";
@@ -58,7 +56,7 @@ type Result = DirectTrain[] | Error;
 
 /** Fake `searchDirect` keyed by `from>to` station codes. Unknown pair: no trains. */
 function fakeRelations(relations: Record<string, Result>): void {
-  searchDirect.mockImplementation(async ({ from, to }) => {
+  searchDirect.mockImplementation(async (from, to) => {
     const result = relations[`${from.code}>${to.code}`] ?? [];
     if (result instanceof Error) throw result;
     return result;
@@ -79,14 +77,14 @@ describe("planOneTransfer candidates", () => {
   it("skips origin, destination and duplicate candidates", async () => {
     fakeRelations({});
     await planOneTransfer(A, B, DAY, [A, B, X, X, Y]);
-    const calls = searchDirect.mock.calls.map(([p]) => `${p.from.code}>${p.to.code}`);
+    const calls = searchDirect.mock.calls.map(([from, to]) => `${from.code}>${to.code}`);
     expect(calls.sort()).toEqual(["A>X", "A>Y"]);
   });
 
   it("passes the date to the SDK", async () => {
     fakeRelations({});
     await planOneTransfer(A, B, DAY, [X]);
-    expect(searchDirect.mock.calls[0]?.[0].date).toBe(DAY);
+    expect(searchDirect.mock.calls[0]?.[2]).toBe(DAY);
   });
 
   it("returns an empty list without candidates", async () => {
@@ -224,7 +222,7 @@ describe("planOneTransfer search flow", () => {
     const journeys = await planOneTransfer(A, B, DAY, [X]);
     expect(journeys).toEqual([]);
     expect(searchDirect).toHaveBeenCalledTimes(1);
-    expect(searchDirect.mock.calls[0]?.[0].to.code).toBe("X");
+    expect(searchDirect.mock.calls[0]?.[1].code).toBe("X");
   });
 
   it("skips a relation that throws and keeps the others", async () => {
@@ -239,7 +237,22 @@ describe("planOneTransfer search flow", () => {
     expect(journeys.map((j) => j.transfer.code)).toEqual(["Y"]);
   });
 
-  it("makes no SDK calls when the signal is already aborted", async () => {
+  it("rejects when every relation fails", async () => {
+    fakeRelations({ "A>X": new Error("down"), "A>Y": new Error("down") });
+    await expect(planOneTransfer(A, B, DAY, [X, Y])).rejects.toThrow("down");
+  });
+
+  it("does not query the second leg after an abort", async () => {
+    const controller = new AbortController();
+    searchDirect.mockImplementation(async () => {
+      controller.abort();
+      return [train("1", "08:00", "09:00")];
+    });
+    await planOneTransfer(A, B, DAY, [X], { signal: controller.signal });
+    expect(searchDirect).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes no requests when the signal is already aborted", async () => {
     fakeRelations({
       "A>X": [train("1", "08:00", "09:00")],
       "X>B": [train("2", "09:30", "10:30")],

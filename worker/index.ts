@@ -1,43 +1,60 @@
 // Cloudflare Worker (static-assets model). Serves the built SPA from the ASSETS
-// binding and proxies the two Srbija Voz upstreams, injecting the browser
-// User-Agent they require. Because the proxies are same-origin, both the SDK
-// (`/redvoznje`) and the e-karta client (`/ekarta`) work with no CORS and no
-// env vars.
-// - /redvoznje/* → the timetable site (w3.srbvoz.rs).
-// - /ekarta/*    → the ticket shop API (webapi1.srbvoz.rs), path rewritten to
-//                  the upstream's capital-K `/eKarta`.
+// binding and proxies the two Srbija Voz upstreams on the same origin, so the
+// timetable client (`/redvoznje`) and the e-karta client (`/ekarta`) work with no
+// CORS and no env vars.
 
-const UPSTREAM = "https://w3.srbvoz.rs";
-const EKARTA_UPSTREAM = "https://webapi1.srbvoz.rs";
-const BROWSER_UA =
-  "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0";
+import {
+  cacheControl,
+  EKARTA_UPSTREAM,
+  TIMETABLE_UPSTREAM,
+  toEkartaPath,
+  USER_AGENT,
+} from "./upstream";
 
 interface Env {
   ASSETS: Fetcher;
 }
 
-/** Fetch an upstream URL with the browser UA and pass the content-type back. */
-async function proxyUpstream(target: string): Promise<Response> {
+/**
+ * Answer from the edge cache, or fetch the upstream URL and store a good answer.
+ * All visitors share the cache, so equal searches reach the upstream once.
+ */
+async function proxyUpstream(
+  url: URL,
+  target: string,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  const cache = caches.default;
+  const cached = await cache.match(url.href);
+  if (cached) return cached;
+
   const res = await fetch(target, {
-    headers: { "User-Agent": BROWSER_UA, Accept: "*/*" },
+    headers: { "User-Agent": USER_AGENT, Accept: "*/*" },
   });
-  const headers = new Headers();
+  const headers = new Headers({
+    "cache-control": cacheControl(url.pathname, res.ok),
+  });
   const contentType = res.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
-  return new Response(res.body, { status: res.status, headers });
+  const response = new Response(res.body, { status: res.status, headers });
+  if (headers.get("cache-control") !== "no-store") {
+    ctx.waitUntil(cache.put(url.href, response.clone()));
+  }
+  return response;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const { pathname, search } = url;
 
-    if (url.pathname.startsWith("/redvoznje")) {
-      return proxyUpstream(`${UPSTREAM}${url.pathname}${url.search}`);
+    if (pathname.startsWith("/redvoznje")) {
+      return proxyUpstream(url, `${TIMETABLE_UPSTREAM}${pathname}${search}`, ctx);
     }
 
-    if (url.pathname.startsWith("/ekarta")) {
-      const upstreamPath = url.pathname.replace(/^\/ekarta/, "/eKarta");
-      return proxyUpstream(`${EKARTA_UPSTREAM}${upstreamPath}${url.search}`);
+    if (pathname.startsWith("/ekarta")) {
+      const target = `${EKARTA_UPSTREAM}${toEkartaPath(pathname)}${search}`;
+      return proxyUpstream(url, target, ctx);
     }
 
     // Everything else: static assets, with SPA fallback (see wrangler.toml).

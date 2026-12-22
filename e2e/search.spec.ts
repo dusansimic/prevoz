@@ -128,7 +128,7 @@ test.describe("search", () => {
     await expect(
       page.getByText("Nije pronađeno putovanje sa jednim presedanjem."),
     ).toBeVisible();
-    await expect(page.getByText(/Greška:/)).toHaveCount(0);
+    await expect(page.getByText(/Red vožnje trenutno nije dostupan/)).toHaveCount(0);
   });
 
   test("shows an error when the direct search fails", async ({ page, mockUpstream }) => {
@@ -136,7 +136,7 @@ test.describe("search", () => {
     await mockUpstream.fail(/\/redvoznje\/direktni\//, 500);
     await runSearch(page, "BEOGRAD CENTAR", "NOVI SAD");
 
-    await expect(page.getByText(/Greška:/)).toBeVisible();
+    await expect(page.getByText(/Red vožnje trenutno nije dostupan/)).toBeVisible();
     await expect(page.getByRole("heading", { name: DIRECT_HEADING })).toBeVisible();
   });
 

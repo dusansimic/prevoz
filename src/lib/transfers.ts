@@ -1,5 +1,5 @@
 import { diffMinutes, toEpoch } from "@/lib/datetime";
-import { sv } from "@/lib/sdk";
+import { timetable } from "@/lib/timetable";
 import type { DirectTrain, Station, TransferJourney } from "@/lib/types";
 
 export interface TransferSearchOptions {
@@ -22,7 +22,8 @@ export interface TransferSearchOptions {
  * puts Belgrade stations first, then everything else (see train-service). For
  * each candidate the planner queries direct trains on both legs and pairs each
  * first leg with the earliest second leg that leaves after a valid layover.
- * It returns every valid journey (no cap), sorted by arrival.
+ * It returns every valid journey (no cap), sorted by arrival. It skips a
+ * candidate that fails, and rejects only when all of them fail.
  */
 export async function planOneTransfer(
   from: Station,
@@ -48,25 +49,30 @@ export async function planOneTransfer(
   });
 
   let done = 0;
+  const failures: unknown[] = [];
   const perStation = await mapPool(stations, concurrency, async (transfer) => {
     if (signal?.aborted) return [];
     try {
-      const leg1 = await sv.searchDirect({ from, to: transfer, date: dateIso });
-      if (leg1.length === 0) return [];
-      const leg2 = await sv.searchDirect({ from: transfer, to, date: dateIso });
+      const leg1 = await timetable.searchDirect(from, transfer, dateIso);
+      if (leg1.length === 0 || signal?.aborted) return [];
+      const leg2 = await timetable.searchDirect(transfer, to, dateIso);
       if (leg2.length === 0) return [];
       return buildJourneys(from, to, transfer, leg1, leg2, {
         minTransferMinutes,
         maxTransferMinutes,
       });
-    } catch {
+    } catch (err) {
       // A single unreachable/parse-failing relation should not sink the plan.
+      failures.push(err);
       return [];
     } finally {
       done += 1;
       onProgress?.(done, stations.length);
     }
   });
+
+  // Nothing was checked, so "no journeys" would be wrong.
+  if (failures.length > 0 && failures.length === stations.length) throw failures[0];
 
   const journeys = new Map<string, TransferJourney>();
   for (const list of perStation) {

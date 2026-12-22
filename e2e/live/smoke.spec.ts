@@ -35,5 +35,5 @@ test("real upstream: station list and a direct search render", async ({ page }) 
   const trainCard = page.getByRole("button", { name: /Voz \d+/ });
   const emptyNote = page.getByText("Nema direktnih vozova za izabranu relaciju i datum.");
   await expect(trainCard.first().or(emptyNote)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/Greška:/)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

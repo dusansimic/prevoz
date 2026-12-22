@@ -1,9 +1,9 @@
-// Thin wrapper over the SrbijaVoz SDK: station directory caching, Belgrade-aware
+// Thin wrapper over the timetable source: station directory caching, Belgrade-aware
 // ordering, direct search, one-transfer planning, and train details. UI code
-// talks to this module rather than the SDK directly (AGENTS.md § Features).
+// talks to this module, not to the source (AGENTS.md § Timetable source).
 
 import { fetchEkartaTrains } from "@/lib/ekarta";
-import { sv } from "@/lib/sdk";
+import { timetable } from "@/lib/timetable";
 import { planOneTransfer, type TransferSearchOptions } from "@/lib/transfers";
 import type { DirectTrain, Station, TrainDetails, TrainDetailsRef } from "@/lib/types";
 import { foldText } from "@/lib/utils";
@@ -25,17 +25,10 @@ function belgradeFirst(stations: Station[]): Station[] {
 
 let stationsPromise: Promise<Station[]> | null = null;
 
-/**
- * Search term that returns the full station directory. The upstream filters
- * with SQL `LIKE`, and it returns an empty list for an empty term (so the SDK's
- * `getStations()` returns nothing). The `%` wildcard matches every station.
- */
-export const ALL_STATIONS_TERM = "%";
-
 /** Full station directory (~397), fetched once and cached for the session. */
 export function getStations(): Promise<Station[]> {
   if (!stationsPromise) {
-    stationsPromise = sv.searchStations(ALL_STATIONS_TERM).catch((err) => {
+    stationsPromise = timetable.listStations().catch((err) => {
       stationsPromise = null; // allow retry after a failure
       throw err;
     });
@@ -71,12 +64,12 @@ export function searchDirect(
   to: Station,
   dateIso: string,
 ): Promise<DirectTrain[]> {
-  return sv.searchDirect({ from, to, date: dateIso });
+  return timetable.searchDirect(from, to, dateIso);
 }
 
 /** Full stop list / prices for a train from search results. */
 export function getTrainDetails(ref: TrainDetailsRef): Promise<TrainDetails> {
-  return sv.getTrainDetails(ref);
+  return timetable.getTrainDetails(ref);
 }
 
 // e-karta ticket-shop offers, keyed `from|to|dateIso`. The inner promise
