@@ -2,7 +2,7 @@
 // Kept local because the published package lives on GitHub Packages and the CI
 // token lacks `read:packages`. To switch to the published package: install
 // `@dusansimic/srbijavoz-sdk`, delete this folder, and update imports in
-// `src/lib/sdk.ts`. See AGENTS.md § SDK.
+// `src/lib/timetable/`. See AGENTS.md § SDK.
 
 /** A railway station known to the timetable system. */
 export interface Station {

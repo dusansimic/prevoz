@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Station } from "@/lib/srbijavoz-sdk/types";
 
 const mocks = vi.hoisted(() => ({
-  searchStations: vi.fn<(term: string) => Promise<Station[]>>(),
+  listStations: vi.fn<() => Promise<Station[]>>(),
   searchDirect: vi.fn(),
   getTrainDetails: vi.fn(),
   fetchEkartaTrains:
@@ -16,9 +16,9 @@ const mocks = vi.hoisted(() => ({
   planOneTransfer: vi.fn(),
 }));
 
-vi.mock("@/lib/sdk", () => ({
-  sv: {
-    searchStations: mocks.searchStations,
+vi.mock("@/lib/timetable", () => ({
+  timetable: {
+    listStations: mocks.listStations,
     searchDirect: mocks.searchDirect,
     getTrainDetails: mocks.getTrainDetails,
   },
@@ -48,7 +48,7 @@ const DIRECTORY: Station[] = [
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
-  mocks.searchStations.mockResolvedValue(DIRECTORY);
+  mocks.listStations.mockResolvedValue(DIRECTORY);
 });
 
 describe("isBelgradeStation", () => {
@@ -66,33 +66,25 @@ describe("isBelgradeStation", () => {
 });
 
 describe("getStations", () => {
-  it("asks the SDK for the wildcard term, not an empty one (regression guard)", async () => {
-    const { getStations, ALL_STATIONS_TERM } = await load();
-    await getStations();
-    expect(ALL_STATIONS_TERM).toBe("%");
-    expect(mocks.searchStations).toHaveBeenCalledTimes(1);
-    expect(mocks.searchStations).toHaveBeenCalledWith("%");
-  });
-
-  it("caches: two awaits make one SDK call", async () => {
+  it("caches: two awaits make one request", async () => {
     const { getStations } = await load();
     const [a, b] = [await getStations(), await getStations()];
     expect(a).toBe(b);
-    expect(mocks.searchStations).toHaveBeenCalledTimes(1);
+    expect(mocks.listStations).toHaveBeenCalledTimes(1);
   });
 
   it("shares one in-flight request between concurrent callers", async () => {
     const { getStations } = await load();
     await Promise.all([getStations(), getStations()]);
-    expect(mocks.searchStations).toHaveBeenCalledTimes(1);
+    expect(mocks.listStations).toHaveBeenCalledTimes(1);
   });
 
   it("retries after a rejection", async () => {
     const { getStations } = await load();
-    mocks.searchStations.mockRejectedValueOnce(new Error("network"));
+    mocks.listStations.mockRejectedValueOnce(new Error("network"));
     await expect(getStations()).rejects.toThrow("network");
     await expect(getStations()).resolves.toEqual(DIRECTORY);
-    expect(mocks.searchStations).toHaveBeenCalledTimes(2);
+    expect(mocks.listStations).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -232,12 +224,12 @@ describe("planTransfers", () => {
 });
 
 describe("passthrough helpers", () => {
-  it("searchDirect calls the SDK with named params", async () => {
+  it("searchDirect asks the timetable source", async () => {
     const { searchDirect } = await load();
     mocks.searchDirect.mockResolvedValue([]);
     const from = st("1", "A");
     const to = st("2", "B");
     await searchDirect(from, to, "2026-06-15");
-    expect(mocks.searchDirect).toHaveBeenCalledWith({ from, to, date: "2026-06-15" });
+    expect(mocks.searchDirect).toHaveBeenCalledWith(from, to, "2026-06-15");
   });
 });

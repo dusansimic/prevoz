@@ -3,8 +3,7 @@
 // exposes public, unauthenticated search that returns per-train price and
 // availability, which we use to gate a "Kupi kartu" button and show a price.
 //
-// The shop shares the timetable site's networking constraints (no CORS, browser
-// UA required), so calls go through the `/ekarta` proxy (vite.config.ts +
+// The shop sends no CORS headers, like the timetable site, so calls go through the `/ekarta` proxy (vite.config.ts +
 // worker/index.ts). Station codes and train numbers are identical to the
 // timetable's: redvoznje `Station.code` === e-karta `sifra`, and redvoznje
 // `trainNumber` === e-karta `brvoz`, so no mapping is needed.

@@ -207,7 +207,9 @@ describe("train details that fail to load", () => {
     );
     const user = userEvent.setup();
     await user.click(row(number));
-    expect(await screen.findByRole("alert")).toHaveTextContent("HTTP 500");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Red vožnje trenutno nije dostupan",
+    );
   }
 
   it("keeps the rank and offers of a direct train", async () => {

@@ -241,7 +241,7 @@ export function SearchForm({
       )}
       {stationsError && (
         <p id="stations-error" role="alert" className="text-destructive wrap-anywhere">
-          Neuspešno učitavanje stanica: {stationsError}
+          {stationsError}
         </p>
       )}
 

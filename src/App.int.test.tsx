@@ -99,7 +99,9 @@ describe("App", () => {
       http.get("*/redvoznje/api/stanica*", () => new HttpResponse("x", { status: 500 })),
     );
     await renderApp();
-    expect(await screen.findByText(/Neuspešno učitavanje stanica/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Red vožnje trenutno nije dostupan/),
+    ).toBeInTheDocument();
   });
 
   it("direct search shows trains and prices only for priced trains", async () => {
@@ -206,7 +208,7 @@ describe("App", () => {
     await enableTransfers(user);
     await search(user, "BEOGRAD CENTAR", "NOVI SAD");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Greška: boom");
+    expect(await screen.findByRole("alert")).toHaveTextContent("boom");
     expect(screen.getByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
     expect(
       screen.queryByText("Nije pronađeno putovanje sa jednim presedanjem."),
@@ -222,7 +224,9 @@ describe("App", () => {
     await enableTransfers(user);
     await search(user, "BEOGRAD CENTAR", "NOVI SAD");
     expect(
-      await screen.findByText(/Greška:/, undefined, { timeout: 5000 }),
+      await screen.findByText(/Red vožnje trenutno nije dostupan/, undefined, {
+        timeout: 5000,
+      }),
     ).toBeInTheDocument();
     // No "no service" note for the failed or the unattempted search.
     expect(screen.queryByText(NO_DIRECT)).not.toBeInTheDocument();
