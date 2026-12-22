@@ -1,7 +1,16 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { server } from "../test/msw/server";
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -32,6 +41,34 @@ async function search(user: User, from: string, to: string) {
   await user.click(screen.getByRole("button", { name: "Pretraži vozove" }));
 }
 
+const HIDDEN = "Sva putovanja su završena. Uključi „Prikaži sve“.";
+const NO_DIRECT = "Nema direktnih vozova za izabranu relaciju i datum.";
+
+function summary() {
+  return screen.getByRole("button", { name: /Izmeni pretragu/ });
+}
+
+/** Run a test below with the layout of 1024px and above. */
+function useWideLayout() {
+  const narrow = window.matchMedia;
+  window.matchMedia = (query) => ({
+    ...narrow(query),
+    matches: query.includes("min-width: 1024px"),
+  });
+  onTestFinished(() => {
+    window.matchMedia = narrow;
+  });
+}
+
+async function enableTransfers(user: User) {
+  await waitFor(() =>
+    expect(screen.getByRole("combobox", { name: "Polazna stanica" })).toBeEnabled(),
+  );
+  await user.click(
+    screen.getByRole("switch", { name: "Traži i putovanja sa jednim presedanjem" }),
+  );
+}
+
 describe("App", () => {
   // First import transforms the whole component tree; keep it out of test time.
   beforeAll(async () => {
@@ -51,9 +88,7 @@ describe("App", () => {
   it("shows the header and the empty state", async () => {
     await renderApp();
     expect(screen.getByRole("link", { name: /Prevoz/ })).toBeInTheDocument();
-    expect(
-      screen.getByText("Izaberi polaznu i odredišnu stanicu pa pokreni pretragu."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kuda putuješ?" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pretraži vozove" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Datum" })).toBeInTheDocument();
     expect(screen.getByText("15. 06. 2026.")).toBeInTheDocument();
@@ -117,12 +152,7 @@ describe("App", () => {
   it("transfers toggle shows a journey via Beograd", async () => {
     const user = userEvent.setup();
     await renderApp();
-    await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Polazna stanica" })).toBeEnabled(),
-    );
-    await user.click(
-      screen.getByRole("switch", { name: "Traži i putovanja sa jednim presedanjem" }),
-    );
+    await enableTransfers(user);
     await search(user, "NOVI SAD", "SUBOTICA");
 
     expect(
@@ -133,7 +163,11 @@ describe("App", () => {
       timeout: 5000,
     });
     expect(badges).toHaveLength(3);
-    expect(screen.getByText(/Čekanje 40 min u BEOGRAD CENTAR/)).toBeInTheDocument();
+    // The wait and the transfer station belong to the same journey.
+    const wait = screen.getByText("Čekanje 40 min");
+    expect(
+      within(wait.parentElement as HTMLElement).getByText("Presedanje: BEOGRAD CENTAR"),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty note when there are no trains", async () => {
@@ -146,16 +180,37 @@ describe("App", () => {
     expect(screen.queryByText("Sa jednim presedanjem")).not.toBeInTheDocument();
   });
 
+  it("keeps the direct trains when transfer planning fails", async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const service = await import("@/services/train-service");
+    vi.spyOn(service, "planTransfers").mockRejectedValue(new Error("boom"));
+    await enableTransfers(user);
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Greška: boom");
+    expect(screen.getByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
+    expect(
+      screen.queryByText("Nije pronađeno putovanje sa jednim presedanjem."),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows an error when the direct search fails", async () => {
     server.use(
       http.get("*/redvoznje/direktni/*", () => new HttpResponse("boom", { status: 500 })),
     );
     const user = userEvent.setup();
     await renderApp();
+    await enableTransfers(user);
     await search(user, "BEOGRAD CENTAR", "NOVI SAD");
     expect(
       await screen.findByText(/Greška:/, undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
+    // No "no service" note for the failed or the unattempted search.
+    expect(screen.queryByText(NO_DIRECT)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Nije pronađeno putovanje sa jednim presedanjem."),
+    ).not.toBeInTheDocument();
   });
 
   it("does not allow the same station twice", async () => {
@@ -172,6 +227,103 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Pretraži vozove" })).toBeDisabled();
   });
 
+  it("replaces the form with the route summary and focuses the results", async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(summary()).toHaveAccessibleName(
+      /Izmeni pretragu: BEOGRAD CENTAR\s*do\s*NOVI SAD\s*pon, 15\. 06\. 2026\.\s*· direktni/,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("drops the edit draft on close and searches it on submit", async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    await user.click(summary());
+    const sheet = () => screen.getByRole("dialog", { name: "Izmeni pretragu" });
+    expect(screen.getByRole("heading", { name: "Izmeni pretragu" })).toHaveFocus();
+    await user.click(within(sheet()).getByRole("button", { name: "Zameni stanice" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Zatvori" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(summary()).toHaveFocus();
+    expect(summary()).toHaveAccessibleName(/BEOGRAD CENTAR\s*do\s*NOVI SAD/);
+
+    await user.click(summary());
+    // In the sheet the date is the native input, seeded with the searched date.
+    expect(within(sheet()).getByLabelText("Datum")).toHaveValue("2026-06-15");
+    await user.click(within(sheet()).getByRole("button", { name: "Zameni stanice" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Pretraži vozove" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(summary()).toHaveAccessibleName(/NOVI SAD\s*do\s*BEOGRAD CENTAR/);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: /Voz 12711/ })).toBeInTheDocument();
+  });
+
+  it("keeps the form next to the results on a wide screen", async () => {
+    useWideLayout();
+    const user = userEvent.setup();
+    await renderApp();
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    expect(await screen.findByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Polazna stanica" })).toHaveTextContent(
+      "BEOGRAD CENTAR",
+    );
+    expect(screen.getByRole("combobox", { name: "Odredišna stanica" })).toHaveTextContent(
+      "NOVI SAD",
+    );
+    expect(
+      screen.queryByRole("button", { name: /Izmeni pretragu/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tells completed trips apart from no service", async () => {
+    setNow("2026-06-15T23:00:00+02:00");
+    const user = userEvent.setup();
+    await renderApp();
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    expect(await screen.findByText(HIDDEN)).toBeInTheDocument();
+    expect(screen.queryByText(NO_DIRECT)).not.toBeInTheDocument();
+  });
+
+  it("keeps direct trains available while it plans transfers", async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold back every leg of the transfer search.
+    server.use(
+      http.get("*/redvoznje/direktni/*", async ({ request }) => {
+        const url = decodeURIComponent(request.url);
+        if (!url.includes("/16052/") || !url.includes("/16808/")) await gate;
+      }),
+    );
+    const user = userEvent.setup();
+    await renderApp();
+    await enableTransfers(user);
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+
+    expect(await screen.findByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /^Tražim veze/ })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Tražim veze…");
+
+    release();
+    await waitFor(
+      () => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument(),
+      {
+        timeout: 5000,
+      },
+    );
+    expect(screen.getByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
+  });
+
   it("navigates to settings from the header and back", async () => {
     const user = userEvent.setup();
     await renderApp();
@@ -181,7 +333,7 @@ describe("App", () => {
 
     await user.click(screen.getByRole("link", { name: /Nazad na pretragu/ }));
     expect(
-      await screen.findByText("Izaberi polaznu i odredišnu stanicu pa pokreni pretragu."),
+      await screen.findByRole("heading", { name: "Kuda putuješ?" }),
     ).toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,6 +90,35 @@ describe("StationCombobox", () => {
     await open(user);
     await user.click(screen.getByRole("option", { name: "NIŠ" }));
     expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("clears only the typed text with Obriši unos", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    const input = await open(user);
+    expect(screen.queryByRole("button", { name: "Obriši unos" })).not.toBeInTheDocument();
+    await user.type(input, "nis");
+    await user.click(screen.getByRole("button", { name: "Obriši unos" }));
+
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+    expect(screen.getAllByRole("option")).toHaveLength(stations.length);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the trigger after a selection and after Escape", async () => {
+    const user = userEvent.setup();
+    render(<Harness onChange={() => {}} />);
+    const trigger = screen.getByRole("combobox");
+
+    await user.type(await open(user), "nis{Enter}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(trigger).toHaveTextContent("NIŠ");
+
+    await open(user);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("makes no network request while typing", async () => {
