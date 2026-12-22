@@ -3,107 +3,148 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Navy color scheme. Light mode: navy text on a near-white, faintly blue
- * canvas. Dark mode: light text on deep navy. Tokens follow the shadcn/ui
- * naming so its components pick them up unchanged.
+ * Navy identity, gold for the main actions, blue for selection and navigation.
+ * Token names follow shadcn/ui. Each token also needs a --color-* line in
+ * @theme, or Tailwind makes no class for it.
  */
 :root {
-  --radius: 0.625rem;
+  color-scheme: light;
 
-  --background: hsl(210 40% 98%);
-  --foreground: hsl(222 47% 12%);
+  --background: #f2f5f9;
+  --foreground: #102647;
+  --card: #ffffff;
+  --popover: var(--card);
+  --muted-foreground: #4b6078;
+  --border: #d2dce8;
+  --muted: var(--border);
+  --input: #697f96;
+  --primary: #154fa3;
+  --primary-foreground: var(--card);
+  --ring: var(--primary);
+  --accent: #e2edff;
+  --secondary: var(--accent);
+  --gold: #ffca45;
+  --ink: #102647;
+  --running: #92204b;
+  --running-bg: #fce7ed;
+  --destructive: #b22b1f;
+  --destructive-foreground: var(--card);
+  --sky: #d8ebff;
+  --scrim: rgb(9 21 38 / 55%);
 
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(222 47% 12%);
+  /* Home scene only. */
+  --sun: #ffca45;
+  --mist: #ffffff;
+  --far: #b0d2f4;
+  --hill: #84b2dc;
+  --ridge: #4e7dab;
+  --river: #a6d3ed;
+  --trestle: #15365d;
+  --metal: #ffffff;
+  --cab: #102647;
 
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(222 47% 12%);
+  /* Side gutter of pages and sheets. */
+  --gutter: 1rem;
+}
 
-  --primary: hsl(222 47% 24%);
-  --primary-foreground: hsl(210 40% 98%);
-
-  --secondary: hsl(214 32% 91%);
-  --secondary-foreground: hsl(222 47% 20%);
-
-  --muted: hsl(214 32% 93%);
-  --muted-foreground: hsl(215 20% 42%);
-
-  --accent: hsl(213 45% 90%);
-  --accent-foreground: hsl(222 47% 20%);
-
-  --destructive: hsl(0 72% 45%);
-  --destructive-foreground: hsl(210 40% 98%);
-
-  /* Burgundy accent for in-progress trains; pairs with the navy palette. */
-  --running: hsl(345 63% 38%);
-  --running-foreground: hsl(210 40% 98%);
-
-  --border: hsl(214 28% 86%);
-  --input: hsl(214 28% 86%);
-  --ring: hsl(222 47% 40%);
+@media (width < 360px) {
+  :root {
+    --gutter: 0.75rem;
+  }
 }
 
 .dark {
-  --background: hsl(222 47% 9%);
-  --foreground: hsl(210 40% 96%);
+  color-scheme: dark;
 
-  --card: hsl(222 44% 13%);
-  --card-foreground: hsl(210 40% 96%);
+  --background: #091526;
+  --foreground: #f2f6fe;
+  --card: #13243a;
+  --muted-foreground: #b1c1d6;
+  --border: #304662;
+  --input: #8399b5;
+  --primary: #93c5ff;
+  --accent: #1d385d;
+  --running: #ffa3bc;
+  --running-bg: #50243b;
+  --destructive: #ff998d;
+  --sky: #112846;
+  --scrim: rgb(9 21 38 / 70%);
 
-  --popover: hsl(222 44% 13%);
-  --popover-foreground: hsl(210 40% 96%);
-
-  --primary: hsl(210 90% 66%);
-  --primary-foreground: hsl(222 47% 11%);
-
-  --secondary: hsl(217 33% 18%);
-  --secondary-foreground: hsl(210 40% 96%);
-
-  --muted: hsl(217 33% 17%);
-  --muted-foreground: hsl(215 20% 65%);
-
-  --accent: hsl(217 33% 22%);
-  --accent-foreground: hsl(210 40% 96%);
-
-  --destructive: hsl(0 63% 55%);
-  --destructive-foreground: hsl(210 40% 98%);
-
-  /* Burgundy accent for in-progress trains; pairs with the navy palette. */
-  --running: hsl(345 60% 58%);
-  --running-foreground: hsl(222 47% 11%);
-
-  --border: hsl(217 33% 22%);
-  --input: hsl(217 33% 24%);
-  --ring: hsl(210 90% 66%);
+  --sun: #ffeab3;
+  --mist: #577696;
+  --far: #213e65;
+  --hill: #31517a;
+  --ridge: #52779d;
+  --river: #264b74;
+  --trestle: #071729;
+  --metal: #b9d0e6;
+  --cab: #132742;
 }
 
 @theme inline {
+  --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-card-foreground: var(--foreground);
   --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-gold: var(--gold);
+  --color-ink: var(--ink);
   --color-running: var(--running);
-  --color-running-foreground: var(--running-foreground);
+  --color-running-bg: var(--running-bg);
+  --color-sky: var(--sky);
+  --color-scrim: var(--scrim);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-sun: var(--sun);
+  --color-mist: var(--mist);
+  --color-far: var(--far);
+  --color-hill: var(--hill);
+  --color-ridge: var(--ridge);
+  --color-river: var(--river);
+  --color-trestle: var(--trestle);
+  --color-metal: var(--metal);
+  --color-cab: var(--cab);
+
+  --animate-fade-in: fade-in 120ms ease-out;
+  --animate-sheet-in: sheet-in 160ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes sheet-in {
+    from {
+      translate: 0 12px;
+    }
+  }
+}
+
+/* Page gutter that also clears the side insets in landscape. */
+@utility px-gutter {
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+
+/* Bottom padding of pages and sheets. */
+@utility pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
 @layer base {
@@ -112,12 +153,92 @@
   }
 
   body {
-    margin: 0;
     background-color: var(--background);
     color: var(--foreground);
-    font-family:
-      ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
-      sans-serif;
+    line-height: 1.375rem;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Edge-to-edge rows pull the ring inside with -outline-offset-5. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* An open dialog locks the page. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  /*
+   * Native date input inside a `relative` row. The row draws a 20px calendar
+   * icon at its right edge and the focus ring (focus-within). The invisible
+   * picker button covers that icon.
+   */
+  .native-date {
+    width: 100%;
+    min-height: 1.5rem;
+    appearance: none;
+    background: transparent;
+    font-size: 1.0625rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.375rem;
+  }
+
+  .native-date:focus-visible {
+    outline: none;
+  }
+
+  .native-date::-webkit-date-and-time-value {
+    min-height: 1.5rem;
+    text-align: left;
+  }
+
+  .native-date::-webkit-calendar-picker-indicator {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 3rem;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  /*
+   * `data-sticky-summary` marks the route summary, which sticks below the top
+   * safe area. The strip fills that area, and focused elements scroll clear.
+   */
+  @media (min-height: 560px) {
+    html:has([data-sticky-summary]) {
+      scroll-padding-block-start: calc(7.5rem + env(safe-area-inset-top));
+    }
+
+    html:has([data-sticky-summary])::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 30;
+      height: env(safe-area-inset-top);
+      background: var(--sky);
+    }
+  }
+}
+
+/* Unlayered, so it wins over the utility classes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none;
+    scroll-behavior: auto;
+    transition: none;
   }
 }

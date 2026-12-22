@@ -22,13 +22,7 @@ export async function selectDate(page: Page, iso: string): Promise<void> {
     return;
   }
   await control.click();
-  const day = String(Number(iso.slice(8, 10)));
-  const month = new Date(`${iso}T12:00:00Z`).toLocaleString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-  });
-  // Day buttons are named like "Tuesday, June 16th, 2026"; the text is the day.
-  await page.getByRole("button", { name: new RegExp(`${month} ${day}\\w\\w, `) }).click();
+  await page.locator(`[data-day="${iso}"] button`).click();
 }
 
 export interface SearchOptions {

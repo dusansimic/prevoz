@@ -63,10 +63,10 @@ collide. `vite.config.ts` reads `VITE_PORT`. `playwright.config.ts` reads
 ```
 src/
 ├── components/
-│   ├── ui/         # shadcn/ui-style primitives (button, card, command, …)
-│   ├── features/   # StationCombobox, SearchForm, results, train details
+│   ├── ui/         # shadcn/ui-style primitives (button, card, command, dialog, …)
+│   ├── features/   # StationCombobox, SearchForm, RailScene, results, train details
 │   └── theme-toggle.tsx
-├── hooks/          # use-theme, use-stations, use-train-search
+├── hooks/          # use-theme, use-stations, use-train-search, use-media-query, …
 ├── lib/
 │   ├── srbijavoz-sdk/  # VENDORED SDK (third-party; excluded from lint)
 │   ├── sdk.ts      # configured SrbijaVoz client (proxy baseUrl + bound fetch)
@@ -182,6 +182,18 @@ Production on the Cloudflare edge works.
 - Station selectors filter the cached directory locally, accent-insensitive
   (`foldText`); typing does not hit the network.
 
+## Layout
+
+- **Phone and tablet (below 1024px):** home shows the scene and the search form at
+  the bottom. After a search, a sticky route summary replaces the form. It opens
+  the form in a bottom sheet ("Izmeni pretragu").
+- **Desktop (1024px and up, `useIsWide`):** one centered panel before a search,
+  then the form at the left and the results at the right.
+- **Touch or narrow screens (`useIsMobile`) and dialogs:** the station picker is
+  full screen and the date is a native input. Else both use a popover.
+- `components/ui/dialog.tsx` wraps the native `<dialog>`. Render it only while it is
+  open. A popover inside it is inert, so fields read `useInsideDialog()`.
+
 ## Conventions
 
 - **Components:** PascalCase files. **Non-components:** kebab-case
@@ -189,11 +201,16 @@ Production on the Cloudflare edge works.
 - **Types:** shared domain shapes live in `lib/types.ts` (SDK types re-exported
   there). Prefer interfaces for props; avoid `any` (`unknown` + narrowing).
 - **Functional components + hooks** only; extract non-trivial logic into hooks.
-- **Styling:** Tailwind utilities over the shadcn token set (`bg-background`,
-  `text-foreground`, `bg-primary`, `border-border`, …). The **navy** palette and
-  light/dark values are defined once as CSS variables in `src/index.css`; dark
-  mode is the `.dark` class on `<html>`, driven by `ThemeProvider`. No inline
-  styles, no ad-hoc hex colors in components.
+- **Styling:** Tailwind utilities over the token set in `src/index.css`
+  (`bg-background`, `bg-card`, `bg-sky`, `text-primary`, …), with light and dark
+  values. Dark mode is the `.dark` class on `<html>`, driven by `ThemeProvider`.
+  Navy is the identity, `gold` marks Search and Save only, `primary` blue marks
+  selection and navigation, `running` (burgundy) marks trains in progress. No inline
+  styles, no hard-coded colors in components.
+- **Font:** Sofia Sans, self-hosted (`@fontsource-variable/sofia-sans`). Use
+  `tabular-nums` for times, dates, prices and train numbers.
+- **Touch and access:** primary controls are 48px or more, inputs 16px or more. Do
+  not truncate station names. The layout must work at 320px width.
 - **UI text is in Serbian (Latin).**
 - **Biome:** 2-space indent, double quotes, semicolons, trailing commas, ~90 col.
   The vendored SDK and `*.svg` are exempted via `biome.json` overrides.

@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   diffMinutes,
+  formatDayMonth,
+  formatDuration,
   formatMinutes,
   formatSerbianDate,
   formatShortDate,
+  formatWeekday,
   fromIsoDate,
   todayIso,
   toEkartaDate,
@@ -90,6 +93,19 @@ describe("formatMinutes", () => {
   });
 });
 
+describe("formatDuration", () => {
+  it.each([
+    ["00:48", "48 min"],
+    ["01:05", "1 h 5 min"],
+    ["26:00", "26 h"],
+  ])("%s -> %s", (input, out) => {
+    expect(formatDuration(input)).toBe(out);
+  });
+  it.each(["", "abc", "1:75", "2 h"])("keeps malformed %j", (input) => {
+    expect(formatDuration(input)).toBe(input);
+  });
+});
+
 describe("toEkartaDate", () => {
   it("converts to unpadded M-D-YYYY", () => {
     expect(toEkartaDate("2026-07-05")).toBe("7-5-2026");
@@ -116,5 +132,13 @@ describe("formatSerbianDate", () => {
   });
   it("formats an ISO string", () => {
     expect(formatSerbianDate("2026-01-05")).toBe("05. 01. 2026.");
+  });
+});
+
+describe("formatWeekday and formatDayMonth", () => {
+  it("uses Serbian Latin names", () => {
+    expect(formatWeekday("2026-06-15")).toBe("pon");
+    expect(formatWeekday(new Date(2026, 5, 18))).toBe("čet");
+    expect(formatDayMonth("2026-06-15")).toBe("15. jun");
   });
 });

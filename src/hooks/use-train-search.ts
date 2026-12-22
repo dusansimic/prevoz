@@ -13,6 +13,8 @@ export interface SearchInput {
 export interface SearchState {
   status: "idle" | "searching" | "done" | "error";
   direct: DirectTrain[];
+  /** The direct search succeeded, so a later error is from transfer planning. */
+  directLoaded: boolean;
   transfers: TransferJourney[];
   /** Whether the current search asked for transfer journeys. */
   requestedTransfers: boolean;
@@ -26,6 +28,7 @@ export interface SearchState {
 const IDLE: SearchState = {
   status: "idle",
   direct: [],
+  directLoaded: false,
   transfers: [],
   requestedTransfers: false,
   planningTransfers: false,
@@ -61,6 +64,7 @@ export function useTrainSearch() {
       setState((prev) => ({
         ...prev,
         direct,
+        directLoaded: true,
         planningTransfers: input.withTransfers,
         status: input.withTransfers ? "searching" : "done",
       }));

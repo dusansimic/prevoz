@@ -31,6 +31,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
     localStorage.setItem(STORAGE_KEY, theme);
+    // The browser chrome takes the header colour. Empty without CSS (jsdom).
+    const sky = getComputedStyle(document.documentElement).getPropertyValue("--sky");
+    if (sky) {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", sky);
+    }
   }, [theme]);
 
   const toggle = useCallback(() => {

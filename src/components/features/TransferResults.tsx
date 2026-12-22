@@ -29,8 +29,16 @@ export function TransferResults({
         )
       : sorted;
 
+  if (journeys.length > 0 && visible.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        Sva putovanja su završena. Uključi „Prikaži sve“.
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-3">
+    <div className="@container/results space-y-2.5">
       {visible.map((journey) => {
         const inProgress =
           now !== null &&
