@@ -1,13 +1,14 @@
-import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, CircleAlert, Ticket } from "lucide-react";
+import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { formatDuration } from "@/lib/datetime";
 import type { DirectTrain } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { EkartaPriceBadge } from "./EkartaPriceBadge";
-import { TrainDetailsPanel } from "./TrainDetailsPanel";
+import { JourneyTimes } from "./JourneyTimes";
+import { MANDATORY_RESERVATION, TrainDetailsPanel } from "./TrainDetailsPanel";
 
-/** A direct connection, expandable to its full stop list. */
+/** One row of the direct list, expandable to its full stop list. */
 export function DirectTrainCard({
   train,
   fromCode,
@@ -22,70 +23,82 @@ export function DirectTrainCard({
   toCode: string;
   /** Travel date, ISO `YYYY-MM-DD`. */
   dateIso: string;
-  /** Train has departed but not yet arrived; marked with a burgundy accent. */
+  /** Train has departed but not yet arrived, by the timetable. */
   inProgress?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const reservation = train.offers.includes(MANDATORY_RESERVATION);
+  const chevron = cn(
+    "size-5 shrink-0 text-muted-foreground transition-transform duration-140 ease-out",
+    open && "rotate-180",
+  );
 
   return (
-    <Card className={cn("overflow-hidden", inProgress && "border-l-4 border-l-running")}>
+    <div>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+        aria-controls={panelId}
+        className="block w-full px-3.5 py-3 text-left transition-colors hover:bg-accent/40 focus-visible:-outline-offset-5 max-[360px]:px-3 @min-[620px]/results:grid @min-[620px]/results:grid-cols-[17.5rem_minmax(0,1fr)_1.25rem] @min-[620px]/results:items-center @min-[620px]/results:gap-x-6 @min-[620px]/results:px-4 @min-[620px]/results:py-3.5"
       >
-        <div className="flex w-14 shrink-0 flex-col tabular-nums">
-          <span className="font-semibold">{train.departureTime}</span>
-          <span className="text-sm text-muted-foreground">{train.arrivalTime}</span>
-        </div>
+        <span className="flex items-center gap-2">
+          <JourneyTimes
+            className="min-w-0 flex-1"
+            departureTime={train.departureTime}
+            departureDate={train.departureDate}
+            arrivalTime={train.arrivalTime}
+            arrivalDate={train.arrivalDate}
+            duration={formatDuration(train.duration)}
+          />
+          <ChevronDown className={cn(chevron, "@min-[620px]/results:hidden")} />
+        </span>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">Voz {train.trainNumber}</span>
-            {train.rank && (
-              <Badge variant="secondary" className="font-normal">
-                {train.rank}
-              </Badge>
-            )}
-            {train.soko && <Badge className="font-normal">Soko</Badge>}
-            <EkartaPriceBadge
-              fromCode={fromCode}
-              toCode={toCode}
-              dateIso={dateIso}
-              trainNumber={train.trainNumber}
-            />
-            {inProgress && (
-              <Badge variant="running" className="font-normal">
-                U toku
-              </Badge>
-            )}
-          </div>
-          {train.offers.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {train.offers.map((offer) => (
-                <Badge key={offer} variant="muted" className="font-normal">
-                  {offer}
-                </Badge>
-              ))}
-            </div>
-          )}
-          {train.note && (
-            <p className="mt-1 text-sm text-muted-foreground">{train.note}</p>
-          )}
-        </div>
-
-        <div className="shrink-0 text-right">
-          <div className="text-sm font-medium tabular-nums">{train.duration}</div>
-          {train.delay && <div className="text-xs text-destructive">+{train.delay}</div>}
-        </div>
+        <span className="mt-0.5 flex min-h-5.5 flex-wrap items-center gap-x-2 gap-y-0.5 @min-[620px]/results:mt-0">
+          <span className="font-semibold whitespace-nowrap tabular-nums">
+            Voz {train.trainNumber}
+          </span>
+          {train.soko && <Badge>Soko</Badge>}
+          <EkartaPriceBadge
+            className="ml-auto"
+            fromCode={fromCode}
+            toCode={toCode}
+            dateIso={dateIso}
+            trainNumber={train.trainNumber}
+          />
+        </span>
 
         <ChevronDown
-          className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+          className={cn(
+            chevron,
+            "col-start-3 row-start-1 hidden @min-[620px]/results:block",
+          )}
         />
+
+        {(inProgress || train.delay || reservation || train.note) && (
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.9375rem]/5 font-medium @min-[620px]/results:col-span-2">
+            {inProgress && <Badge variant="running">U toku</Badge>}
+            {train.delay && (
+              <span className="inline-flex items-center gap-1.25 font-[650] text-destructive">
+                <CircleAlert className="size-4 shrink-0" />
+                Kašnjenje: {train.delay}
+              </span>
+            )}
+            {reservation && (
+              <span className="inline-flex items-center gap-1.25">
+                <Ticket className="size-4 shrink-0" />
+                {MANDATORY_RESERVATION}
+              </span>
+            )}
+            {train.note && <span className="min-w-0 wrap-anywhere">{train.note}</span>}
+          </span>
+        )}
       </button>
 
-      {open && <TrainDetailsPanel detailsRef={train.detailsRef} />}
-    </Card>
+      <div id={panelId} hidden={!open}>
+        {open && <TrainDetailsPanel train={train} />}
+      </div>
+    </div>
   );
 }

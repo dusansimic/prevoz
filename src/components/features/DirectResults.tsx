@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { toEpoch } from "@/lib/datetime";
 import type { DirectTrain } from "@/lib/types";
 import { DirectTrainCard } from "./DirectTrainCard";
@@ -27,8 +28,16 @@ export function DirectResults({
       ? trains.filter((train) => toEpoch(train.arrivalDate, train.arrivalTime) > now)
       : trains;
 
+  if (trains.length > 0 && visible.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        Sva putovanja su završena. Uključi „Prikaži sve“.
+      </p>
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <Card className="@container/results divide-y divide-border overflow-hidden">
       {visible.map((train) => {
         const inProgress =
           now !== null &&
@@ -45,6 +54,6 @@ export function DirectResults({
           />
         );
       })}
-    </div>
+    </Card>
   );
 }
