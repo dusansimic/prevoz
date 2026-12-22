@@ -69,7 +69,8 @@ src/
 ├── hooks/          # use-theme, use-stations, use-train-search, use-media-query, …
 ├── lib/
 │   ├── srbijavoz-sdk/  # VENDORED SDK (third-party; excluded from lint)
-│   ├── sdk.ts      # configured SrbijaVoz client (proxy baseUrl + bound fetch)
+│   ├── timetable/  # TimetableSource interface + the Srbija Voz implementation
+│   ├── limiter.ts  # request limiter (concurrency and spacing)
 │   ├── transfers.ts    # one-transfer journey planner
 │   ├── datetime.ts, types.ts, utils.ts
 ├── pages/          # route pages (SearchPage, SettingsPage)
@@ -77,7 +78,8 @@ src/
 ├── services/       # train-service.ts — the only module UI calls for data
 ├── App.tsx         # providers + router + layout
 └── main.tsx        # entry (#root)
-worker/             # Cloudflare Worker (index.ts) + its own tsconfig.json
+worker/             # Cloudflare Worker (index.ts), upstream.ts (upstream hosts, UA,
+                    # cache times; shared with vite.config.ts), own tsconfig.json
 test/
 ├── fixtures/       # upstream responses + routeUpstream() (shared by MSW and e2e)
 ├── msw/            # MSW server and handlers (integration tests)
@@ -99,32 +101,51 @@ for Vite). To switch to the published package:
 1. In `.npmrc`, uncomment the `_authToken` line and export a `GITHUB_TOKEN`
    with `read:packages`.
 2. `pnpm add @dusansimic/srbijavoz-sdk`
-3. Delete `src/lib/srbijavoz-sdk/` and point the imports in `src/lib/sdk.ts` and
-   `src/lib/types.ts` at `@dusansimic/srbijavoz-sdk`.
+3. Delete `src/lib/srbijavoz-sdk/` and point the imports in
+   `src/lib/timetable/srbijavoz-source.ts` and `src/lib/types.ts` at `@dusansimic/srbijavoz-sdk`.
 
-Always go through `src/services/train-service.ts`; never import the SDK from a
-component. `train-service` handles station caching, Belgrade-first ordering,
+Only `src/lib/timetable/srbijavoz-source.ts` and `src/lib/types.ts` import the SDK.
+
+## Timetable source
+
+`TimetableSource` (`src/lib/timetable/source.ts`) is the only way to get timetable
+data. To change the upstream API, write a new implementation and select it in
+`src/lib/timetable/index.ts`. Rules for an implementation:
+
+- It rejects with `TimetableUnavailableError` for every failure (network, HTTP
+  status, changed format). The UI shows its message as it is.
+- It sends requests through `createLimiter` (`src/lib/limiter.ts`): at most 4 at
+  the same time and at least 100 ms between two starts, for one visitor.
+
+UI code always goes through `src/services/train-service.ts`; never import a source
+from a component. `train-service` handles station caching, Belgrade-first ordering,
 direct search, transfer planning, and details.
 
 The upstream station search returns `[]` for an empty term, so the SDK's
-`getStations()` does not work. `train-service` calls `searchStations("%")`
+`getStations()` does not work. The source calls `searchStations("%")`
 (`ALL_STATIONS_TERM`). The upstream filters with SQL `LIKE`, so `%` matches all
 stations.
 
 ## Networking (important)
 
-The upstream site (`w3.srbvoz.rs/redvoznje`) sends **no CORS headers** and 404s
-requests without a browser-like `User-Agent` (which the browser cannot set from
-`fetch`). Two consequences already handled:
+The upstream sites (`w3.srbvoz.rs/redvoznje` and `webapi1.srbvoz.rs/eKarta`) send
+**no CORS headers**, so the browser cannot call them directly.
 
-- **Proxy:** `vite.config.ts` proxies `/redvoznje` → the upstream and injects a
-  UA. The SDK's `baseUrl` is `/redvoznje` so all calls flow through it. This
-  proxy exists for `server` **and** `preview`. In production the Cloudflare Worker
-  serves the same `/redvoznje` path (see § Deployment). A plain static host
-  alone will not work.
+- **Proxy:** `vite.config.ts` (`server` and `preview`) and the Cloudflare Worker
+  (production, see § Deployment) serve `/redvoznje` and `/ekarta` on the same
+  origin. Both use `worker/upstream.ts`. A plain static host alone will not work.
+- **User-Agent:** the proxy identifies itself as `Prevoz/1.0`. Do not send a browser
+  User-Agent and do not hide the origin of the requests. The terms of the new
+  Srbija Voz timetable (`webapi1.srbvoz.rs/RedvoznjeSV/uslovi/sr`) forbid this, and
+  they forbid API access without written consent. The old timetable site returned
+  404 to a User-Agent that is not browser-like, so it can reject Prevoz until
+  Srbija Voz allows it.
+- **Cache:** `cacheControl()` in `worker/upstream.ts` sets how long an answer may be
+  reused. The browser obeys it, and the Worker also keeps the answer in the
+  Cloudflare edge cache for all visitors. Errors are not stored.
 - **Bound fetch:** the SDK stores `fetch` as an instance field, so it must be
   passed a wrapper (`(i, init) => fetch(i, init)`) or the browser throws
-  "Illegal invocation". Done in `src/lib/sdk.ts`.
+  "Illegal invocation". Done in `srbijavoz-source.ts`.
 
 ## Deployment (Cloudflare Workers + static assets)
 
@@ -136,7 +157,7 @@ works in production exactly as in dev.
 In-repo config (all committed, nothing to configure by hand):
 
 - `worker/index.ts` — the Worker. Serves `dist` via the `ASSETS` binding and
-  proxies `/redvoznje/*` to the upstream with the browser UA. It is bundled by
+  proxies `/redvoznje/*` and `/ekarta/*` to the upstreams. It is bundled by
   Wrangler, not by Vite. It is excluded from the app `tsc` build. It is
   type-checked by `worker/tsconfig.json` (`pnpm typecheck` = `tsc && tsc -p worker`).
 - `wrangler.toml` — `main = worker/index.ts`, `[assets] directory = "./dist"` with
@@ -172,7 +193,7 @@ Production on the Cloudflare edge works.
   UI defaults to `belgrade`, with a toggle for `all`). For each candidate it
   searches both legs and pairs each first leg with the earliest valid second leg
   (layover between `minTransferMinutes` and `maxTransferMinutes`). Concurrency is
-  capped; a failing relation is skipped, not fatal. The min-transfer and
+  capped; a failing relation is skipped, and only a failure of all of them is an error. The min-transfer and
   max-layover bounds are user-configurable on the **Settings** page (`/settings`),
   persisted via the zustand store in `stores/settings.ts`; unset → the defaults
   in `lib/transfers.ts`. `use-train-search` reads them at search time. The planner
