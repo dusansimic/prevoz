@@ -23,3 +23,8 @@ export function useMediaQuery(query: string): boolean {
 export function useIsMobile(): boolean {
   return useMediaQuery("(pointer: coarse), (max-width: 640px)");
 }
+
+/** True when the two-column desktop layout applies. */
+export function useIsWide(): boolean {
+  return useMediaQuery("(min-width: 1024px)");
+}

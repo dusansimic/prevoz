@@ -1,7 +1,10 @@
 import { Command as CommandPrimitive } from "cmdk";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
+
+// The same parts serve a popover and the full-screen picker dialog. The
+// `in-data-[dialog=picker]` classes apply in the picker.
 
 export function Command({
   className,
@@ -10,7 +13,7 @@ export function Command({
   return (
     <CommandPrimitive
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
+        "flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-popover text-popover-foreground in-data-[dialog=picker]:min-h-30",
         className,
       )}
       {...props}
@@ -18,20 +21,40 @@ export function Command({
   );
 }
 
+/** Pass `value` and `onValueChange` to get the "Obriši unos" button. */
 export function CommandInput({
   className,
+  value,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div className="flex items-center border-b border-border px-3">
-      <Search className="mr-2 size-4 shrink-0 opacity-50" />
+    <div className="flex shrink-0 items-center gap-2 border-b-2 border-border pr-1 pl-3 focus-within:border-primary in-data-[dialog=picker]:mx-(--gutter) in-data-[dialog=picker]:mb-2 in-data-[dialog=picker]:rounded-xl in-data-[dialog=picker]:border-2 in-data-[dialog=picker]:border-primary">
+      <Search className="size-5 shrink-0 text-muted-foreground" />
       <CommandPrimitive.Input
+        value={value}
         className={cn(
-          "flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          "min-h-11 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground in-data-[dialog=picker]:min-h-13 in-data-[dialog=picker]:text-lg",
           className,
         )}
         {...props}
       />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Obriši unos"
+          className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-accent in-data-[dialog=picker]:size-12"
+          onClick={(event) => {
+            props.onValueChange?.("");
+            event.currentTarget.parentElement?.querySelector("input")?.focus();
+          }}
+          // cmdk would turn Enter into a selection of the active option.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.stopPropagation();
+          }}
+        >
+          <X className="size-5" />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -42,7 +65,10 @@ export function CommandList({
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
-      className={cn("max-h-64 overflow-y-auto overflow-x-hidden", className)}
+      className={cn(
+        "max-h-80 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain in-data-[dialog=picker]:max-h-none in-data-[dialog=picker]:min-h-14",
+        className,
+      )}
       {...props}
     />
   );
@@ -51,23 +77,13 @@ export function CommandList({
 export function CommandEmpty(props: React.ComponentProps<typeof CommandPrimitive.Empty>) {
   return (
     <CommandPrimitive.Empty
-      className="py-6 text-center text-sm text-muted-foreground"
+      className="px-4 py-6 text-center text-muted-foreground"
       {...props}
     />
   );
 }
 
-export function CommandGroup({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
-  return (
-    <CommandPrimitive.Group
-      className={cn("overflow-hidden p-1 text-foreground", className)}
-      {...props}
-    />
-  );
-}
+export const CommandGroup = CommandPrimitive.Group;
 
 export function CommandItem({
   className,
@@ -76,7 +92,7 @@ export function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
+        "flex min-h-11 cursor-pointer items-center gap-3 border-t border-border px-4 py-2 text-base/[1.375rem] font-[550] wrap-anywhere select-none data-[selected=true]:bg-accent in-data-[dialog=picker]:min-h-14 in-data-[dialog=picker]:text-[1.0625rem]",
         className,
       )}
       {...props}

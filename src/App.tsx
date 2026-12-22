@@ -10,28 +10,27 @@ export default function App() {
   return (
     <ThemeProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <div className="min-h-screen bg-background text-foreground">
-          <header className="border-b border-border">
-            <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-4">
-              <Link to="/" className="flex items-center gap-2">
-                <TrainFront className="size-6 text-primary" />
-                <span className="text-xl font-bold">Prevoz</span>
-                <span className="hidden text-sm text-muted-foreground sm:inline">
-                  red vožnje Srbija Voz
-                </span>
+        <div className="flex min-h-dvh flex-col bg-background text-foreground">
+          <header className="bg-sky pt-[env(safe-area-inset-top)]">
+            <div className="flex min-h-14 flex-wrap items-center justify-end pr-[max(0.25rem,env(safe-area-inset-right))] pl-[max(var(--gutter),env(safe-area-inset-left))] lg:min-h-16 lg:px-[max(1.5rem,calc(50%-33.75rem))]">
+              <Link
+                to="/"
+                className="mr-auto flex min-h-12 items-center gap-2 rounded-xl text-[1.375rem]/7 font-[750]"
+              >
+                <TrainFront className="size-6" />
+                Prevoz
               </Link>
-              <div className="flex items-center gap-1">
-                <Button asChild variant="ghost" size="icon" aria-label="Podešavanja">
-                  <Link to="/settings">
-                    <Settings />
-                  </Link>
-                </Button>
-                <ThemeToggle />
-              </div>
+              <Button asChild variant="ghost" size="icon">
+                <Link to="/settings" aria-label="Podešavanja">
+                  <Settings />
+                </Link>
+              </Button>
+              <ThemeToggle />
             </div>
           </header>
 
-          <main className="mx-auto max-w-4xl px-4 py-8">
+          {/* Pages set their own width and gutters. */}
+          <main className="flex flex-1 flex-col">
             <Routes>
               <Route path="/" element={<SearchPage />} />
               <Route path="/settings" element={<SettingsPage />} />

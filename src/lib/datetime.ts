@@ -1,4 +1,5 @@
 import { format, parse } from "date-fns";
+import { srLatn } from "date-fns/locale/sr-Latn";
 
 /** Date/time helpers over the SDK's ISO date (`YYYY-MM-DD`) + `HH:mm` shapes. */
 
@@ -44,6 +45,12 @@ export function formatMinutes(total: number): string {
   return `${h} h ${m} min`;
 }
 
+/** Timetable duration `"01:05"` → `"1 h 5 min"`; other text stays as it is. */
+export function formatDuration(value: string): string {
+  const m = /^(\d+):([0-5]\d)$/.exec(value);
+  return m ? formatMinutes(Number(m[1]) * 60 + Number(m[2])) : value;
+}
+
 /**
  * ISO `YYYY-MM-DD` → the e-karta shop API's date format: unpadded **M-D-YYYY**
  * (note the month-first order and no leading zeros, e.g. `"7-5-2026"`).
@@ -68,4 +75,16 @@ export function formatShortDate(dateIso: string): string {
 export function formatSerbianDate(date: Date | string): string {
   const d = typeof date === "string" ? fromIsoDate(date) : date;
   return format(d, "dd. MM. yyyy.");
+}
+
+/** Short Serbian (Latin) weekday, e.g. `"pon"`. */
+export function formatWeekday(date: Date | string): string {
+  const d = typeof date === "string" ? fromIsoDate(date) : date;
+  return format(d, "EEE", { locale: srLatn });
+}
+
+/** Day and short month in Serbian (Latin), e.g. `"15. jun"`. */
+export function formatDayMonth(date: Date | string): string {
+  const d = typeof date === "string" ? fromIsoDate(date) : date;
+  return format(d, "d. MMM", { locale: srLatn });
 }

@@ -9,7 +9,7 @@ export function Label({
   return (
     <LabelPrimitive.Root
       className={cn(
-        "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        "text-base leading-[1.375rem] font-medium peer-disabled:cursor-not-allowed",
         className,
       )}
       {...props}
