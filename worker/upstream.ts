@@ -17,3 +17,20 @@ export const USER_AGENT = "Prevoz/1.0";
 export function toEkartaPath(path: string): string {
   return path.replace(/^\/ekarta/, "/eKarta");
 }
+
+/**
+ * How long a successful response may be reused, in seconds. Change the limits
+ * here when Srbija Voz states them. Live data (delays) needs the short ones.
+ */
+const CACHE_SECONDS: ReadonlyArray<readonly [prefix: string, seconds: number]> = [
+  ["/redvoznje/api/stanica", 60 * 60],
+  ["/redvoznje/direktni/", 2 * 60],
+  ["/redvoznje/api/vozdetalji1", 60],
+  ["/ekarta/api/listavozova/", 5 * 60],
+];
+
+/** `Cache-Control` for a proxied path. Errors and unknown paths are not stored. */
+export function cacheControl(path: string, ok: boolean): string {
+  const seconds = ok && CACHE_SECONDS.find(([prefix]) => path.startsWith(prefix))?.[1];
+  return seconds ? `public, max-age=${seconds}` : "no-store";
+}

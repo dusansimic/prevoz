@@ -4,6 +4,7 @@
 // CORS and no env vars.
 
 import {
+  cacheControl,
   EKARTA_UPSTREAM,
   TIMETABLE_UPSTREAM,
   toEkartaPath,
@@ -14,29 +15,46 @@ interface Env {
   ASSETS: Fetcher;
 }
 
-/** Fetch an upstream URL and pass the content-type back. */
-async function proxyUpstream(target: string): Promise<Response> {
+/**
+ * Answer from the edge cache, or fetch the upstream URL and store a good answer.
+ * All visitors share the cache, so equal searches reach the upstream once.
+ */
+async function proxyUpstream(
+  url: URL,
+  target: string,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  const cache = caches.default;
+  const cached = await cache.match(url.href);
+  if (cached) return cached;
+
   const res = await fetch(target, {
     headers: { "User-Agent": USER_AGENT, Accept: "*/*" },
   });
-  const headers = new Headers();
+  const headers = new Headers({
+    "cache-control": cacheControl(url.pathname, res.ok),
+  });
   const contentType = res.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
-  return new Response(res.body, { status: res.status, headers });
+  const response = new Response(res.body, { status: res.status, headers });
+  if (headers.get("cache-control") !== "no-store") {
+    ctx.waitUntil(cache.put(url.href, response.clone()));
+  }
+  return response;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    const { pathname, search } = url;
 
-    if (url.pathname.startsWith("/redvoznje")) {
-      return proxyUpstream(`${TIMETABLE_UPSTREAM}${url.pathname}${url.search}`);
+    if (pathname.startsWith("/redvoznje")) {
+      return proxyUpstream(url, `${TIMETABLE_UPSTREAM}${pathname}${search}`, ctx);
     }
 
-    if (url.pathname.startsWith("/ekarta")) {
-      return proxyUpstream(
-        `${EKARTA_UPSTREAM}${toEkartaPath(url.pathname)}${url.search}`,
-      );
+    if (pathname.startsWith("/ekarta")) {
+      const target = `${EKARTA_UPSTREAM}${toEkartaPath(pathname)}${search}`;
+      return proxyUpstream(url, target, ctx);
     }
 
     // Everything else: static assets, with SPA fallback (see wrangler.toml).

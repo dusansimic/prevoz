@@ -5,10 +5,13 @@ type Env = Parameters<typeof worker.fetch>[1];
 
 const upstreamFetch = vi.fn<typeof fetch>();
 const assetsFetch = vi.fn<(request: Request) => Promise<Response>>();
+const cacheMatch = vi.fn<(key: string) => Promise<Response | undefined>>();
+const cachePut = vi.fn<(key: string, response: Response) => Promise<void>>();
+const ctx = { waitUntil: vi.fn() } as unknown as ExecutionContext;
 const env = { ASSETS: { fetch: assetsFetch } } as unknown as Env;
 
 function call(path: string): Promise<Response> {
-  return worker.fetch(new Request(`https://prevoz.example${path}`), env);
+  return worker.fetch(new Request(`https://prevoz.example${path}`), env, ctx);
 }
 
 function upstreamCall(): { url: string; headers: Headers } {
@@ -21,7 +24,10 @@ beforeEach(() => {
   assetsFetch.mockReset();
   upstreamFetch.mockResolvedValue(new Response("{}", { status: 200 }));
   assetsFetch.mockResolvedValue(new Response("asset"));
+  cacheMatch.mockReset().mockResolvedValue(undefined);
+  cachePut.mockReset().mockResolvedValue();
   vi.stubGlobal("fetch", upstreamFetch);
+  vi.stubGlobal("caches", { default: { match: cacheMatch, put: cachePut } });
 });
 
 afterEach(() => {
@@ -81,6 +87,40 @@ describe("worker response handling", () => {
     upstreamFetch.mockResolvedValue(new Response("err", { status: 500 }));
     const res = await call("/ekarta/api/x");
     expect(res.status).toBe(500);
+  });
+});
+
+describe("worker cache", () => {
+  it.each([
+    ["/redvoznje/api/stanica/?term=%25", 3600],
+    ["/redvoznje/direktni/A/1/B/2/15.06.2026/0000/sr", 120],
+    ["/redvoznje/api/vozdetalji1?idvoza=1", 60],
+    ["/ekarta/api/listavozova/ListaVozova_Web?stanicaod=1", 300],
+  ])("stores a good answer for %s", async (path, seconds) => {
+    upstreamFetch.mockResolvedValue(new Response("data"));
+    const res = await call(path);
+    expect(res.headers.get("cache-control")).toBe(`public, max-age=${seconds}`);
+    const [key, stored] = cachePut.mock.calls[0] ?? [];
+    expect(key).toBe(`https://prevoz.example${path}`);
+    expect(await stored?.text()).toBe("data");
+    expect(await res.text()).toBe("data");
+  });
+
+  it("answers from the cache without an upstream request", async () => {
+    cacheMatch.mockResolvedValue(new Response("cached"));
+    const res = await call("/redvoznje/api/stanica/?term=%25");
+    expect(await res.text()).toBe("cached");
+    expect(upstreamFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an error", "/redvoznje/api/stanica/?term=%25", 503],
+    ["an unknown path", "/redvoznje/other", 200],
+  ])("does not store %s", async (_, path, status) => {
+    upstreamFetch.mockResolvedValue(new Response("x", { status }));
+    const res = await call(path);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(cachePut).not.toHaveBeenCalled();
   });
 });
 

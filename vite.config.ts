@@ -1,8 +1,9 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import {
+  cacheControl,
   EKARTA_UPSTREAM,
   TIMETABLE_UPSTREAM,
   toEkartaPath,
@@ -12,15 +13,21 @@ import {
 // The Srbija Voz sites send no CORS headers, so the browser cannot call them
 // directly. Proxy `/redvoznje` (timetable) and `/ekarta` (ticket shop) to them.
 // The Worker does the same in production (worker/index.ts).
-const headers = { "User-Agent": USER_AGENT };
-const proxy = {
-  "/redvoznje": { target: TIMETABLE_UPSTREAM, changeOrigin: true, headers },
-  "/ekarta": {
-    target: EKARTA_UPSTREAM,
-    changeOrigin: true,
-    headers,
-    rewrite: toEkartaPath,
+const shared: ProxyOptions = {
+  changeOrigin: true,
+  headers: { "User-Agent": USER_AGENT },
+  configure: (server) => {
+    server.on("proxyRes", (res, req) => {
+      const ok = res.statusCode === 200;
+      // `originalUrl` is the path before `rewrite`.
+      const { originalUrl = "" } = req as typeof req & { originalUrl?: string };
+      res.headers["cache-control"] = cacheControl(originalUrl, ok);
+    });
   },
+};
+const proxy: Record<string, ProxyOptions> = {
+  "/redvoznje": { ...shared, target: TIMETABLE_UPSTREAM },
+  "/ekarta": { ...shared, target: EKARTA_UPSTREAM, rewrite: toEkartaPath },
 };
 
 // Per-worktree ports come from scripts/dev-ports.sh via mise. Unset → Vite default.
