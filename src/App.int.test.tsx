@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw/http";
 import {
@@ -135,6 +135,24 @@ describe("App", () => {
 
     await user.click(screen.getByRole("switch", { name: "Prikaži sve" }));
     expect(await screen.findByRole("button", { name: /Voz 12710/ })).toBeInTheDocument();
+  });
+
+  it("marks a running train only when the searched date is today", async () => {
+    setNow("2026-06-15T06:30:00+02:00");
+    const user = userEvent.setup();
+    await renderApp();
+    await search(user, "BEOGRAD CENTAR", "NOVI SAD");
+    const running = () => screen.findByRole("button", { name: /Voz 12710/ });
+    expect(await running()).toHaveTextContent("U toku");
+
+    // The fixtures answer any date with the same trains, so only the date differs.
+    await user.click(summary());
+    const sheet = within(screen.getByRole("dialog", { name: "Izmeni pretragu" }));
+    fireEvent.change(sheet.getByLabelText("Datum"), { target: { value: "2026-06-16" } });
+    await user.click(sheet.getByRole("button", { name: "Pretraži vozove" }));
+
+    expect(summary()).toHaveAccessibleName(/16\. 06\. 2026\./);
+    expect(await running()).not.toHaveTextContent("U toku");
   });
 
   it("expands a train to its stop list", async () => {
