@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -80,6 +80,33 @@ describe("SettingsPage", () => {
     const { user, min } = setup();
     await fill(user, min, "300");
     expect(await screen.findByText(MAX_ERROR)).toBeInTheDocument();
+  });
+
+  it("links the hint and the error to their field", async () => {
+    const { user, max } = setup();
+    const hint = "Duže čekanje na presedanju se ne prikazuje.";
+    expect(max).toHaveAccessibleDescription(hint);
+    expect(max).not.toHaveAttribute("aria-invalid");
+
+    await fill(user, max, "5");
+    expect(max).toHaveAttribute("aria-invalid", "true");
+    expect(max).toHaveAccessibleDescription(`${hint} ${MAX_ERROR}`);
+    expect(screen.getAllByText(MAX_ERROR)).toHaveLength(1);
+  });
+
+  it("focuses the first invalid field on save", async () => {
+    const { user, min } = setup();
+    await fill(user, min, "0");
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+    await waitFor(() => expect(min).toHaveFocus());
+  });
+
+  it("clears the saved note when a value changes", async () => {
+    const { user, min } = setup();
+    await user.click(screen.getByRole("button", { name: "Sačuvaj" }));
+    expect(await screen.findByText("Sačuvano.")).toBeInTheDocument();
+    await fill(user, min, "12");
+    expect(screen.queryByText("Sačuvano.")).not.toBeInTheDocument();
   });
 
   it("resets to the defaults", async () => {

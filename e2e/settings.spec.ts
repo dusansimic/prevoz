@@ -80,4 +80,32 @@ test.describe("settings", () => {
       0,
     );
   });
+
+  test("saves and resets with the keyboard on a small screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/settings");
+    const min = page.getByLabel("Minimalno vreme presedanja (min)");
+
+    await min.fill("15");
+    await page.getByRole("button", { name: "Sačuvaj" }).press("Enter");
+    await expect(page.getByRole("status")).toHaveText("Sačuvano.");
+
+    await page.getByRole("button", { name: "Vrati na podrazumevano" }).press("Enter");
+    await expect(min).toHaveValue("10");
+
+    const lastRadio = page
+      .getByRole("radiogroup", { name: "Prvo sortiraj po" })
+      .getByRole("radio", { name: "Vremenu dolaska" });
+    await lastRadio.focus();
+    await expect(lastRadio).toBeInViewport({ ratio: 1 });
+  });
+
+  test("focuses the first invalid field on save", async ({ page }) => {
+    await page.goto("/settings");
+    const max = page.getByLabel("Maksimalno vreme čekanja (min)");
+    await max.fill("5");
+    await page.getByRole("button", { name: "Sačuvaj" }).click();
+    await expect(max).toBeFocused();
+    await expect(max).toHaveAttribute("aria-invalid", "true");
+  });
 });
